@@ -217,33 +217,7 @@ function parseCSV(text, columns) {
 }
 function download(name, content) { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' })); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 
-const offline = location.protocol === 'file:';
-for (const id of ['open-api', 'open-api-hero']) {
-  const button = byId(id);
-  if (offline) button.onclick = () => byId('api-dialog').showModal();
-  else {
-    button.textContent = id === 'open-api' ? 'Tải bản HTML ↓' : 'Tải bản kết nối OKX ↓';
-    button.onclick = async () => {
-      button.disabled = true;
-      try {
-        const res = await fetch('./okx-local.txt', { cache: 'no-store', redirect: 'error' });
-        if (!res.ok) throw new Error();
-        const bytes = await res.arrayBuffer();
-        const hash = await crypto.subtle.digest('SHA-256', bytes);
-        const hex = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
-        if (hex !== document.querySelector('meta[name=client-hash]')?.content) throw new Error();
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(new Blob([bytes], {type:'text/html'}));
-        link.download = 'okx-local.html';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-        toast('Mở file vừa tải để kết nối OKX trên máy.');
-      } catch {
-        toast('Tải hoặc kiểm tra SHA-256 thất bại. Hãy tải lại trang.');
-      } finally { button.disabled = false; }
-    };
-  }
-}
+for (const id of ['open-api', 'open-api-hero']) byId(id).onclick = () => byId('api-dialog').showModal();
 byId('period').onchange = render;
 byId('tax-mode').onchange = () => updateTax(filteredTrades());
 function validP2P({ id, date, vnd }) {
@@ -295,8 +269,6 @@ byId('demo').onclick = () => {
 byId('csv-file').onchange = async e => { try { const rows = parseCSV(await e.target.files[0].text(), ['id', 'time', 'pair', 'side', 'qty', 'price']).map(t => ({ ...t, time: /^\d{13}$/.test(t.time) ? Number(t.time) : NaN })); if (!rows.length || rows.some(t => !validTrade(t))) throw new Error('Có dòng giao dịch không hợp lệ. Thời gian phải là epoch mili giây; side là buy hoặc sell.'); setTrades(rows, 'CSV'); toast(`Đã nhập ${rows.length} giao dịch.`); } catch (err) { toast(err.message); } finally { e.target.value = ''; } };
 byId('export').onclick = () => download('okx-spot.csv', ['id,time,pair,side,qty,price,tax_vnd', ...filteredTrades().map(t => [t.id, t.time, t.pair, t.side, t.qty, t.price, estimate(t) ?? ''].map(csvCell).join(','))].join('\r\n'));
 byId('clear').onclick = () => { state.p2p = []; byId('p2p-form').reset(); setTrades([], ''); toast('Đã xóa dữ liệu trong phiên.'); };
-if (!offline) byId('api-dialog').remove();
-else {
 let request;
 byId('api-dialog').addEventListener('close', () => { request?.abort(); byId('api-form').reset(); byId('api-error').textContent = ''; });
 byId('api-form').onsubmit = async e => {
@@ -308,8 +280,7 @@ byId('api-form').onsubmit = async e => {
   const data = new FormData(e.currentTarget), credentials = Object.fromEntries(['key', 'secret', 'passphrase'].map(k => [k, data.get(k)]));
   byId('api-error').textContent = 'Đang đọc dữ liệu spot…';
   try { const trades = await loadSpot({ ...credentials, signal: request.signal, days: Number(data.get('days')) }); if (request.signal.aborted) return; setTrades(trades, 'OKX'); byId('api-dialog').close(); toast(`Đã tải ${trades.length} giao dịch spot.`); }
-  catch (err) { if (request.signal.aborted) return; byId('api-error').textContent = err.message || 'Không thể tải dữ liệu từ OKX.'; }
+  catch (err) { if (request.signal.aborted) return; byId('api-error').textContent = (err.message || 'Không thể tải dữ liệu từ OKX.') + ' Kiểm tra mạng/CORS hoặc nhập CSV.'; }
   finally { request = null; submit.disabled = false; byId('api-form').reset(); credentials.key = credentials.secret = credentials.passphrase = ''; }
 };
-}
 render();

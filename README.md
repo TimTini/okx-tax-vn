@@ -1,14 +1,14 @@
 # OKX Tax VN
 
-[Trang tính trên GitHub Pages](https://timtini.github.io/okx-tax-vn/) · Chọn **Tải bản kết nối OKX** để nhận file HTML đã kiểm tra SHA-256.
+[Trang tính trên GitHub Pages](https://timtini.github.io/okx-tax-vn/) · Cả hai nút **Kết nối OKX** đều kết nối trực tiếp từ trình duyệt.
 
 Ứng dụng độc lập cho cá nhân cư trú tại Việt Nam. Không liên kết với OKX. Ước tính thuế trên giao dịch bán Spot và P2P bằng VND từ 01/07/2026 theo giờ Việt Nam. Lệnh mua vẫn hiện trong lịch sử và luồng tài sản nhưng không tính thuế. Kết quả không xác định nghĩa vụ kê khai.
 
 ## Sử dụng
 
 - Trên web, xem dữ liệu mẫu hoặc nhập CSV đã chuẩn hóa. GitHub phục vụ file tĩnh và có thể ghi nhận thông tin truy cập. Ứng dụng không tải lịch sử lên GitHub.
-- Để đồng bộ, tải okx-local.html và mở file đã tải bằng Chrome. Kiểm tra nguồn file trước khi mở. Chỉ dùng API riêng có quyền Read, tắt Trade và Withdraw. Không nhập khóa vào issue, chat hoặc trang web. Tránh máy dùng chung, tiện ích lạ và lưu mật khẩu tự động.
-- Chọn 30 hoặc 89 ngày. Trình duyệt ký HMAC-SHA256 trên máy. API Key, passphrase, chữ ký và thời gian được gửi trực tiếp đến www.okx.com qua HTTPS. Secret Key dùng để ký trên máy. Không có proxy. Nếu khu vực tài khoản yêu cầu domain khác, trình duyệt chặn CORS hoặc đồng hồ máy sai, dùng CSV. Không tắt bảo mật trình duyệt.
+- Để đồng bộ, chọn một trong hai nút **Kết nối OKX** trên GitHub Pages. Chỉ dùng API riêng có quyền Read, tắt Trade và Withdraw. Không nhập khóa vào issue, chat hoặc trang web khác. Tránh máy dùng chung, tiện ích lạ và lưu mật khẩu tự động.
+- Chọn 30 hoặc 89 ngày. Trình duyệt ký HMAC-SHA256 trên máy. API Key, passphrase, chữ ký và thời gian được gửi trực tiếp đến www.okx.com qua HTTPS. Secret Key dùng để ký trên máy. Không có proxy. Nếu khu vực tài khoản yêu cầu domain khác, mạng/CORS chặn kết nối hoặc đồng hồ máy sai, nhập CSV. Thông tin khóa được xóa khi đóng hộp thoại hoặc tải lại trang. Không tắt bảo mật trình duyệt.
 - Trong **Tỷ giá VND**, nhập tay hoặc bấm **Lấy tỷ giá tự động**. Ứng dụng cập nhật ô trống, giá mẫu và giá tự động, đồng thời giữ giá bạn đã sửa. Muốn dùng lại giá tự động, xóa giá trong ô rồi bấm nút. Nếu thiếu giá hoặc mất mạng, vẫn có thể nhập tay.
 - Nút này gửi yêu cầu HTTPS trực tiếp đến [CoinGecko](https://docs.coingecko.com/reference/simple-price) cho một danh sách cố định gồm USDT, BTC, ETH, USDC, DAI, OKB, SOL, FDUSD, PYUSD, USDG, XRP, DOGE, BNB, TRX và USDE. Dịch vụ thấy IP kết nối. Ứng dụng không gửi khóa OKX, lịch sử hay danh mục cá nhân trong yêu cầu này.
 - Mỗi đồng dùng chung một tỷ giá cho mọi giao dịch. Giá tự động là giá tham khảo gần nhất. Khi kê khai, cần đối chiếu giá tại thời điểm phát sinh thu nhập.
@@ -53,13 +53,13 @@ Giá trị lệnh bán Spot = số lượng đồng cơ sở × giá khớp × t
 - [OKX API v5](https://www.okx.com/docs-v5/en/) và [hướng dẫn tải sao kê](https://www.okx.com/help/how-do-i-download-my-statements)
 - [Khuyến cáo bảo mật của GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
 
-## Kiểm tra và đóng gói
+## Kiểm tra
 
 Dùng Node.js 22+ tại thư mục dự án. Không cần cài thư viện.
 
 ~~~sh
+node --check app.js
 node --test okx.test.mjs
-node build.mjs
 ~~~
 
-Mở okx-local.html để kiểm tra. Chỉ tải bản từ nguồn tin cậy hoặc tự tạo từ mã đã kiểm tra.
+GitHub Pages phục vụ trực tiếp các tệp tĩnh.
