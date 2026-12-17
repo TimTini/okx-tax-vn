@@ -28,7 +28,7 @@ Ví dụ chọn Tất cả và nhập 26000 VND/USDT. Lệnh bán 0,01 BTC ở g
 
 ## Bán P2P bằng VND
 
-Chọn **Spot**, **P2P** hoặc **cả hai** để so sánh. Mặc định hiển thị Spot. Ứng dụng không quyết định bạn được chọn nghĩa vụ nào khi kê khai.
+Chọn **Spot**, **P2P** hoặc **cả hai** để so sánh. Mặc định chọn **Chỉ bán P2P**. Ứng dụng không quyết định bạn được chọn nghĩa vụ nào khi kê khai.
 
 API hiện tại chỉ đọc Spot. Từ [lịch sử lệnh P2P OKX](https://www.okx.com/vi/p2p/orders-new), chỉ lấy đơn bán đã hoàn tất bằng VND. Nhập thủ công hoặc chuẩn hóa thành CSV sau. Dùng ngày hoàn tất theo giờ Việt Nam, mã đơn duy nhất và tổng giá trị VND trước phí, không dùng dấu phân cách hàng nghìn. Không nhập lệnh mua, lệnh hủy hay khoản ngân hàng báo có lần thứ hai.
 
