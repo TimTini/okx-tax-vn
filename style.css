@@ -198,3 +198,11 @@ nav{gap:14px;font-size:12px}
 .metric-card{padding:12px}
 .metrics{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
+.api-help,.dialog-api-help{border:1px solid #252525;border-radius:10px;background:#121212;color:#ddd;font-size:12px;line-height:1.6}
+.api-help{margin-top:10px;padding:12px 15px}
+.api-help summary,.dialog-api-help summary{color:#eee;font-weight:600;cursor:pointer}
+.api-help ol{margin:10px 0 8px;padding-left:20px}
+.api-help li+li{margin-top:5px}
+.api-help p,.dialog-api-help p{margin:8px 0 0;color:#aaa}
+.api-help a,.dialog-api-help a{color:#eee}
+.dialog-api-help{margin:0 0 14px;padding:10px 12px}
