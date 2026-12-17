@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-qGzSwxAOeFsQjH8awP/YReIFXOidEUrgKie7KbS7fbY='; style-src 'sha256-swkDNH7pIbH81iyGKzYwais+EkGiE9GJAg+3qfoVDhc='; img-src 'self' data:; connect-src 'self' https://www.okx.com https://api.coingecko.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-UiRzT4O4hAZ5skRV4yx8zJ12wknciO7CAttt3bIl50Q='; style-src 'sha256-9/hRGqihYUelUquqL93Hocx2oETEZuzbKkCgmq50yQE='; img-src 'self' data:; connect-src 'self' https://www.okx.com https://api.coingecko.com; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="theme-color" content="#080808">
   <title>Sổ giao dịch · OKX Tax VN</title>
   <style>:root{color-scheme:dark;--ink:#fff;--muted:#aaa;--line:#252525;--paper:#000;--card:#121212;--green:#32d397;--red:#ff6079;font-family:Inter,"Segoe UI",Arial,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility}
@@ -238,6 +238,15 @@ nav{gap:14px;font-size:12px}
 .api-help p,.dialog-api-help p{margin:8px 0 0;color:#aaa}
 .api-help a,.dialog-api-help a{color:#eee}
 .dialog-api-help{margin:0 0 14px;padding:10px 12px}
+.tax-controls,.tax-breakdown,.p2p-panel{margin:16px 0}.tax-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:13px}.tax-controls select,.p2p-form input{background:#111;color:#fff;border:1px solid #444;border-radius:7px;padding:9px}.tax-controls span{flex-basis:100%;color:#f0c674}.tax-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tax-breakdown article{display:grid;gap:9px;background:#111;border:1px solid #252525;border-radius:10px;padding:15px}.tax-breakdown span,.tax-breakdown small{color:var(--muted);font-size:12px}.tax-breakdown strong{font-size:22px}.p2p-panel{padding:18px}.p2p-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:9px;margin:14px 0}.p2p-form label{font-size:12px;color:#bbb}.p2p-form input{min-width:0}.p2p-rows{list-style:none;padding:0;margin:12px 0}.p2p-rows li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #252525;font-size:13px}.p2p-rows button{background:transparent;color:#ff6079;border:0;text-decoration:underline}.p2p-empty{color:#aaa}#tax-warning[hidden]{display:none}
+@media(max-width:580px){.tax-breakdown{grid-template-columns:1fr}.p2p-form{grid-template-columns:1fr 1fr}.p2p-form label{align-self:end}.tax-breakdown strong{font-size:20px}}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tax-breakdown .tax-card{border-color:#888}.tax-card .tax-guide-link{margin:0}
+.p2p-panel a{color:#eee;text-decoration:underline}.p2p-rows span,.tax-breakdown strong{overflow-wrap:anywhere}
+.p2p-form{grid-template-columns:auto minmax(100px,1fr) auto minmax(150px,1fr) auto minmax(110px,1fr) auto auto;align-items:center}
+.p2p-form input[type=date]{color-scheme:dark}
+@media(max-width:1100px){.p2p-form{grid-template-columns:auto minmax(0,1fr)}}
+@media(max-width:480px){.p2p-form{grid-template-columns:minmax(0,1fr)}}
 </style>
   <script type="module">const API_URL = "https://www.okx.com";
 const PATH = "/api/v5/trade/fills-history";
@@ -293,7 +302,7 @@ async function loadSpot({ key, secret, passphrase, days, signal }) {
 
 
 const byId = (id) => document.getElementById(id);
-const state = { trades: [], rates: new Map(), rateSources: new Map(), source: '' };
+const state = { trades: [], rates: new Map(), rateSources: new Map(), source: '', p2p: [] };
 const symbols = { USDT: 'tether', BTC: 'bitcoin', ETH: 'ethereum', USDC: 'usd-coin', DAI: 'dai', OKB: 'okb', SOL: 'solana', FDUSD: 'first-digital-usd', PYUSD: 'paypal-usd', USDG: 'global-dollar', XRP: 'ripple', DOGE: 'dogecoin', BNB: 'binancecoin', TRX: 'tron', USDE: 'ethena-usde' };
 let pendingRates;
 const taxStart = Date.parse('2026-07-01T00:00:00+07:00');
@@ -334,7 +343,8 @@ function validTrade(t) {
 function setTrades(trades, source) {
   if (!trades.every(validTrade)) throw new Error('Giao dịch không hợp lệ.');
   if (new Set(trades.map(t => t.id)).size !== trades.length) throw new Error('Trùng ID giao dịch. Kiểm tra lại file CSV.');
-  byId('period').value = 'all';
+  if (state.source === 'dữ liệu mẫu' && source !== state.source) state.p2p = [];
+  if (!state.p2p.length || source === 'dữ liệu mẫu') byId('period').value = 'all';
   pendingRates = null;
   byId('auto-rates').disabled = false;
   byId('rate-status').textContent = '';
@@ -351,7 +361,7 @@ function setTrades(trades, source) {
   for (const quote of quotes) if (!state.rates.has(quote)) state.rates.set(quote, '');
   render();
 }
-function eligible(t) { return t.time >= taxStart; }
+function eligible(t) { return t.side === 'sell' && t.time >= taxStart; }
 function estimate(t) {
   if (!eligible(t)) return null;
   const rate = state.rates.get(pairParts(t.pair)[1]);
@@ -360,14 +370,15 @@ function estimate(t) {
 }
 function updateTax(trades) {
   let sum = '0', count = 0;
+  let taxableSells = 0;
   const missing = new Set(), taxByAsset = new Map();
   for (const t of trades) {
     if (!eligible(t)) continue;
+    taxableSells++;
     const tax = estimate(t);
     if (tax === null) missing.add(pairParts(t.pair)[1]);
     else {
-      const [base, quote] = pairParts(t.pair);
-      const asset = t.side === 'buy' ? quote : base;
+      const [asset] = pairParts(t.pair);
       taxByAsset.set(asset, addDecimal(taxByAsset.get(asset) || '0', tax));
       sum = addDecimal(sum, tax);
       count++;
@@ -377,23 +388,42 @@ function updateTax(trades) {
     const tax = taxByAsset.get(cell.dataset.taxAsset);
     cell.textContent = tax ? money.format(tax) + ' ₫' : '—';
   }
-  byId('tax-total').textContent = count ? money.format(sum) + ' ₫' : '—';
-  byId('coverage').textContent = missing.size ? 'Thiếu tỷ giá ' + [...missing].join(', ') + ' · Chưa tính đủ' :
-    trades.length ? 'Đã tính ' + count + '/' + trades.length + ' giao dịch từ 01/07/2026' : '0,1% giá trị chuyển nhượng';
+  const spot = trades.some(t => t.time >= taxStart) && !missing.size ? sum : null;
+  const rows = filteredP2P().filter(t => t.date >= '2026-07-01');
+  const p2p = rows.length ? perThousand(String(rows.reduce((n, t) => n + BigInt(t.vnd), 0n))) : null;
+  const mode = byId('tax-mode').value;
+  const total = mode === 'spot' ? spot : mode === 'p2p' ? p2p :
+    spot === null || p2p === null ? null : addDecimal(spot, p2p);
+  const display = tax => tax === null ? '—' : money.format(tax) + ' ₫';
+  byId('spot-tax').textContent = display(spot);
+  byId('p2p-tax').textContent = display(p2p);
+  byId('tax-total').textContent = display(total);
+  byId('tax-warning').hidden = mode !== 'both';
+  byId('p2p-count').textContent = state.p2p.length ? rows.length + '/' + state.p2p.length + ' đơn được tính trong kỳ' : 'Chưa có đơn P2P';
+  byId('coverage').textContent = !taxableSells ? 'Chỉ tính chiều bán Spot từ 01/07/2026' : missing.size ? 'Thiếu tỷ giá ' + [...missing].join(', ') + ` · Đã tính ${count}/${taxableSells} lần khớp bán` :
+    `Đã tính ${count}/${taxableSells} lần khớp bán (từ 01/07/2026)`;
 }
 function dateText(ms) { return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(ms); }
+function periodStart() {
+  const days = byId('period').value;
+  if (days === 'all') return 0;
+  const offset = 7 * 3600000, day = 86400000;
+  return (Math.floor((Date.now() + offset) / day) - Number(days) + 1) * day - offset;
+}
+function filteredP2P() {
+  const cutoff = periodStart();
+  return state.p2p.filter(t => Date.parse(t.date + 'T00:00:00+07:00') >= cutoff);
+}
 function filteredTrades() {
-  const p = byId('period').value;
-  if (p === 'all') return state.trades;
-  const cutoff = Date.now() - Number(p) * 86400000;
+  const cutoff = periodStart();
   return state.trades.filter(t => t.time >= cutoff);
 }
 function render() {
   const trades = filteredTrades();
   byId('trade-count').textContent = fmt.format(trades.length);
-  byId('data-status').textContent = state.trades.length ? `${state.trades.length} giao dịch · ${state.source}` : 'Chưa có giao dịch';
+  byId('data-status').textContent = state.trades.length ? `${state.trades.length} giao dịch · ${state.source}` : 'Chưa có giao dịch Spot';
   byId('export').disabled = !trades.length;
-  byId('clear').disabled = !state.trades.length;
+  byId('clear').disabled = !state.trades.length && !state.p2p.length;
   const received = new Map(), transferred = new Map();
   for (const t of trades) {
     const [base, quote] = pairParts(t.pair);
@@ -409,6 +439,9 @@ function render() {
   byId('trade-rows').innerHTML = trades.length ? trades.slice(0, 100).map(t => `<tr><td>${dateText(t.time)}</td><td class="pair">${esc(t.pair)}</td><td class="side ${t.side}">${t.side === 'buy' ? 'Mua' : 'Bán'}</td><td class="num qty">${esc(t.qty)} ${esc(pairParts(t.pair)[0])}</td><td class="num price">${esc(t.price)} ${esc(pairParts(t.pair)[1])}</td><td class="num value">${esc(multiply(t.qty, t.price))} ${esc(pairParts(t.pair)[1])}</td></tr>`).join('') : '<tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Nhập CSV hoặc chọn Xem dữ liệu mẫu để bắt đầu.</span></td></tr>';
   byId('asset-list').innerHTML = [...new Set([...transferred.keys(), ...received.keys()])].map(a => `<div class="asset-row"><span class="asset-name">${esc(a)}</span><span class="asset-direction"><span class="sell">−${fmt.format(transferred.get(a) || 0)}</span> / <span class="buy">+${fmt.format(received.get(a) || 0)}</span></span><span class="asset-amount" data-tax-asset="${esc(a)}" title="Thuế ước tính"></span></div>`).join('') || '<div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div>';
   updateTax(trades);
+  const orders = filteredP2P();
+  byId('p2p-export').disabled = !orders.length;
+  byId('p2p-rows').innerHTML = orders.map(t => `<li><span>${esc(t.date)} · ${esc(t.id)} · ${money.format(t.vnd)} ₫${t.date < '2026-07-01' ? ' · Trước mốc tính' : ''}</span><button type="button" data-remove-p2p="${esc(t.id)}" aria-label="Xóa đơn ${esc(t.id)}">Xóa</button></li>`).join('') || '<li class="p2p-empty">Chưa có đơn P2P trong kỳ.</li>';
   byId('rate-fields').innerHTML = [...new Set(state.trades.map(t => pairParts(t.pair)[1]))].map(q => `<div class="rate-row"><label for="rate-${esc(q)}">1 ${esc(q)} <small>→ VND</small></label><div><input id="rate-${esc(q)}" data-quote="${esc(q)}" inputmode="decimal" value="${esc(state.rates.get(q) || '')}" placeholder="Nhập tỷ giá"><small class="rate-source" data-rate-source="${esc(q)}">${esc(state.rateSources.get(q) || '')}</small></div></div>`).join('') || '<div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div>';
   byId('rate-fields').querySelectorAll('input').forEach(input => input.addEventListener('input', () => {
     const quote = input.dataset.quote;
@@ -505,15 +538,62 @@ for (const id of ['open-api', 'open-api-hero']) {
   }
 }
 byId('period').onchange = render;
-byId('demo').onclick = () => setTrades([
+byId('tax-mode').onchange = () => updateTax(filteredTrades());
+function validP2P({ id, date, vnd }) {
+  const time = Date.parse(date);
+  return /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(id) &&
+    Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === date &&
+    /^[1-9]\d*$/.test(vnd) && Number.isSafeInteger(Number(vnd));
+}
+function addP2P(rows) {
+  const demo = state.source === 'dữ liệu mẫu';
+  const orders = demo ? rows : state.p2p.concat(rows);
+  if (!rows.length || !rows.every(validP2P) || new Set(orders.map(t => t.id)).size !== orders.length)
+    throw new Error('Đơn P2P không hợp lệ hoặc ID bị trùng. Không có dòng nào được thêm.');
+  if (demo) setTrades([], '');
+  state.p2p = orders;
+  render();
+}
+byId('p2p-form').onsubmit = e => {
+  e.preventDefault();
+  try {
+    addP2P([{ id: byId('p2p-id').value.trim(), date: byId('p2p-date').value, vnd: byId('p2p-vnd').value }]);
+    e.currentTarget.reset();
+    toast('Đã thêm đơn P2P.');
+  } catch (err) { toast(err.message); }
+};
+byId('p2p-rows').onclick = e => {
+  const id = e.target.dataset.removeP2p;
+  if (!id) return;
+  state.p2p = state.p2p.filter(t => t.id !== id);
+  render();
+};
+byId('p2p-file').onchange = async e => {
+  try {
+    const lines = (await e.target.files[0].text()).trim().split(/\r?\n/);
+    if (lines.shift().trim().toLowerCase() !== 'id,date,vnd') throw new Error('CSV P2P cần đúng các cột id,date,vnd.');
+    addP2P(lines.map(line => {
+      const [id, date, vnd, ...extra] = line.split(',').map(v => v.trim());
+      if (extra.length) throw new Error('CSV P2P không hợp lệ.');
+      return { id, date, vnd };
+    }));
+    toast('Đã nhập CSV P2P.');
+  } catch (err) { toast(err.message); } finally { e.target.value = ''; }
+};
+byId('p2p-export').onclick = () => download('okx-p2p.csv', ['id,date,vnd,tax_vnd',
+  ...filteredP2P().map(t => [t.id, t.date, t.vnd, t.date >= '2026-07-01' ? perThousand(t.vnd) : ''].join(','))
+].join('\r\n'));
+byId('demo').onclick = () => {
+  if (state.source !== 'dữ liệu mẫu' && (state.trades.length || state.p2p.length) && !confirm('Thay toàn bộ dữ liệu trong phiên bằng dữ liệu mẫu?')) return;
+  state.p2p = [{ id: 'demo-p2p-1', date: '2026-07-20', vnd: '5200000' }]; setTrades([
   { id: 'demo-1', time: Date.parse('2026-07-12T09:30:00+07:00'), pair: 'BTC-USDT', side: 'buy', qty: '0.015', price: '60000' },
   { id: 'demo-2', time: Date.parse('2026-07-14T14:05:00+07:00'), pair: 'ETH-USDT', side: 'buy', qty: '0.35', price: '3200' },
   { id: 'demo-3', time: Date.parse('2026-06-22T11:00:00+07:00'), pair: 'BTC-USDT', side: 'sell', qty: '0.004', price: '58000' },
   { id: 'demo-4', time: Date.parse('2026-07-17T17:20:00+07:00'), pair: 'ETH-BTC', side: 'sell', qty: '0.12', price: '0.052' },
-], 'dữ liệu mẫu');
+], 'dữ liệu mẫu'); };
 byId('csv-file').onchange = async e => { try { const rows = parseCSV(await e.target.files[0].text()); if (!rows.length || rows.some(t => !validTrade(t))) throw new Error('Có dòng giao dịch không hợp lệ. Thời gian phải là epoch mili giây; side là buy hoặc sell.'); setTrades(rows, 'CSV'); toast(`Đã nhập ${rows.length} giao dịch.`); } catch (err) { toast(err.message); } finally { e.target.value = ''; } };
 byId('export').onclick = () => download('okx-spot.csv', ['id,time,pair,side,qty,price,tax_vnd', ...filteredTrades().map(t => [t.id, t.time, t.pair, t.side, t.qty, t.price, estimate(t) ?? ''].map(csvCell).join(','))].join('\r\n'));
-byId('clear').onclick = () => { setTrades([], ''); toast('Đã xóa dữ liệu trong phiên.'); };
+byId('clear').onclick = () => { state.p2p = []; byId('p2p-form').reset(); setTrades([], ''); toast('Đã xóa dữ liệu trong phiên.'); };
 if (!offline) byId('api-dialog').remove();
 else {
 let request;
@@ -537,18 +617,30 @@ render();
   <meta name="client-hash" content=""></head>
 <body>
   <header class="topbar"><a class="brand" href="#top" aria-label="Tax VN, trang chủ"><svg viewBox="0 0 40 40" role="img" aria-label="Biểu tượng công cụ thuế"><path fill="#fff" d="M4 4h13v13H4zM23 4h13v13H23zM4 23h13v13H4zM23 23h13v13H23z"/><path fill="#080808" d="M17 17h6v6h-6z"/></svg><span>Tax <b>VN</b></span></a><div class="top-actions"><span class="privacy"><i></i> Dữ liệu xử lý trên thiết bị</span><button class="icon-button" id="open-api" aria-haspopup="dialog">Kết nối OKX <span aria-hidden="true">↗</span></button></div></header>
-  <main id="top"><nav aria-label="Điều hướng"><a href="#top">Tổng quan</a><a href="#history">Lịch sử giao dịch</a><a href="#rates">Tỷ giá</a><a href="#guide">Cách tính</a></nav>
-    <section class="hero"><div><div class="eyebrow"><span class="eyebrow-dot"></span> SỔ GIAO DỊCH CÁ NHÂN</div><h1>Tổng quan thuế <em>Spot</em></h1><p>Ước tính 0,1% trên giá trị chuyển nhượng từ 01/07/2026. Công cụ độc lập với OKX.</p></div><div class="hero-note"><span class="note-mark">✳</span><span>Cá nhân cư trú tại Việt Nam<br><b>Không thay thế tư vấn thuế</b></span></div></section>
-    <section class="toolbar" aria-label="Quản lý dữ liệu"><div class="toolbar-left"><button class="button button-dark" id="open-api-hero"><span>＋</span> Kết nối tài khoản OKX</button><button class="button button-light" id="demo"><span>◷</span> Xem dữ liệu mẫu</button><label class="button button-light file-button"><span>↑</span> Nhập CSV<input id="csv-file" type="file" accept=".csv,text/csv"></label></div><div class="toolbar-right"><span id="data-status">Chưa có giao dịch</span><button class="text-button" id="export" disabled>Xuất CSV ↓</button><button class="text-button danger" id="clear" disabled>Xóa dữ liệu</button></div></section>
+  <main id="top"><nav aria-label="Điều hướng"><a href="#top">Tổng quan</a><a href="#history">Spot</a><a href="#p2p">P2P</a><a href="#rates">Tỷ giá</a><a href="#guide">Cách tính</a></nav>
+    <section class="hero"><div><div class="eyebrow"><span class="eyebrow-dot"></span> SỔ GIAO DỊCH CÁ NHÂN</div><h1>Thuế <em>Spot và P2P</em></h1><p>Kịch bản tham khảo 0,1% trên giá trị bán từ 01/07/2026. Hướng dẫn về sàn nước ngoài chưa thống nhất. Công cụ độc lập với OKX.</p></div><div class="hero-note"><span class="note-mark">✳</span><span>Cá nhân cư trú tại Việt Nam<br><b>Không thay thế tư vấn thuế</b></span></div></section>
+    <section class="toolbar" aria-label="Quản lý dữ liệu"><div class="toolbar-left"><button class="button button-dark" id="open-api-hero"><span>＋</span> Kết nối tài khoản OKX</button><button class="button button-light" id="demo"><span>◷</span> Xem dữ liệu mẫu</button><label class="button button-light file-button"><span>↑</span> Nhập CSV Spot<input id="csv-file" type="file" accept=".csv,text/csv"></label></div><div class="toolbar-right"><span id="data-status">Chưa có giao dịch</span><button class="text-button" id="export" disabled>Xuất CSV Spot ↓</button><button class="text-button danger" id="clear" disabled>Xóa dữ liệu</button></div></section>
     <details class="api-help"><summary>Cách tạo khóa API OKX chỉ đọc</summary><ol><li>Trên trang OKX, vào <b>Hồ sơ &gt; API và kết nối &gt; Tạo mã API</b>. Trong ứng dụng, vào <b>Menu &gt; mã API &gt; Tạo mã API</b>. Xem <a href="https://www.okx.com/vi/help/api-faq#làm-thế-nào-để-tôi-tạo-mã-api" target="_blank" rel="noreferrer">hướng dẫn tạo mã API chính thức của OKX ↗</a> trong tab mới. Nếu trang chưa cuộn đến mục cần tìm, nhấn Ctrl+F (hoặc dùng Tìm trên trang trên điện thoại) và tìm “Làm thế nào để tôi tạo mã API?”. Đọc phần <b>Trên Web</b> hoặc <b>Trên Ứng dụng</b>.</li><li>Đặt tên khóa, chọn đúng tài khoản và tạo API cá nhân tiêu chuẩn, không chọn khóa bên thứ ba.</li><li>Chỉ bật <b>Read (Đọc)</b> để lấy lịch sử khớp lệnh Spot. Tắt <b>Trade (Giao dịch)</b> và <b>Withdraw (Rút tiền)</b>. Có thể giới hạn khóa bằng IP công khai cố định.</li><li>Tự đặt <b>Passphrase</b> (Câu diễn giải) riêng cho khóa API, khác mật khẩu đăng nhập. Chỉ xác minh trên OKX. Lưu riêng <b>API Key</b>, <b>Secret Key</b> và Passphrase vừa đặt. Không chia sẻ ba thông tin này hoặc mã OTP.</li><li>Nếu đang dùng GitHub Pages, chọn <b>Tải bản kết nối OKX</b> và mở tệp HTML đã tải về trên máy. Trong tệp HTML trên máy, chọn <b>Kết nối OKX</b>. Nhập API Key, Secret Key và Passphrase, chọn 30 hoặc 89 ngày rồi bấm <b>Đọc giao dịch spot</b>. Bấm Lấy tỷ giá tự động hoặc nhập tỷ giá VND để xem ước tính thuế. Nếu không kết nối, có thể nhập CSV.</li></ol><p>Chỉ nhập khóa trong bản HTML đã tải. Bản này gửi yêu cầu trực tiếp đến OKX và dùng Secret Key để ký trên máy.</p></details>
-    <section class="metrics" aria-label="Tổng quan"><article class="metric-card"><div class="metric-label">Giao dịch Spot <span>↗</span></div><div class="metric-value" id="trade-count">0</div><div class="metric-foot">Trong khoảng thời gian đã chọn</div></article><article class="metric-card"><div class="metric-label">Tài sản nhận về <span>↓</span></div><div class="metric-value" id="received-total">—</div><div class="metric-foot">Tổng theo từng đồng coin</div></article><article class="metric-card tax-card"><div class="metric-label">Thuế ước tính <span>◈</span></div><div class="metric-value" id="tax-total">—</div><div class="metric-foot"><span id="coverage">0,1% giá trị chuyển nhượng</span><a class="tax-guide-link" href="#guide">Cách tính thuế ↓</a></div></article></section>
-    <section class="workspace"><div id="history" class="panel transactions"><div class="panel-heading"><div><div class="eyebrow small">HOẠT ĐỘNG</div><h2>Giao dịch gần đây</h2></div><label class="select-wrap"><span class="sr-only">Lọc thời gian</span><select id="period"><option value="30">30 ngày</option><option value="89">89 ngày</option><option value="all">Tất cả</option></select></label></div><div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Cặp</th><th>Chiều</th><th class="num">Khối lượng</th><th class="num">Giá</th><th class="num">Giá trị</th></tr></thead><tbody id="trade-rows"><tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Kết nối OKX, tải dữ liệu mẫu hoặc nhập CSV của bạn.</span></td></tr></tbody></table></div><div class="table-footer" id="table-footer">Tối đa 89 ngày giao dịch spot</div></div>
-      <aside class="side-column"><section class="panel assets"><div class="panel-heading"><div><div class="eyebrow small">LUỒNG TÀI SẢN</div><h2>Thuế theo tài sản</h2></div><span class="round-icon">↗</span></div><p class="panel-copy">Số lượng chuyển đi / nhận về và thuế ước tính theo đồng chuyển đi.</p><div id="asset-list" class="asset-list"><div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div></div><div class="legend"><span><i class="dot-out"></i> Đã chuyển</span><span><i class="dot-in"></i> Nhận về</span></div></section>
+    <section class="tax-controls" aria-label="Kịch bản tính thuế"><label for="tax-mode">Tính theo</label><select id="tax-mode"><option value="spot">Chỉ bán Spot</option><option value="p2p">Chỉ bán P2P</option><option value="both">Spot + P2P</option></select><label class="select-wrap"><span class="sr-only">Lọc thời gian</span><select id="period"><option value="30">30 ngày</option><option value="89">89 ngày</option><option value="all" selected>Tất cả ngày</option></select></label><span id="tax-warning" role="note" hidden>Giả định cả hai lần bán đều chịu thuế. Chưa có kết luận riêng cho OKX trong các nguồn đã đối chiếu. Không cộng thêm tiền ngân hàng báo có.</span></section>
+    <section class="tax-breakdown" aria-label="Thuế theo nguồn"><article><span>Ước tính bán Spot</span><strong id="spot-tax">—</strong><small id="coverage"></small></article><article><span>Ước tính bán P2P</span><strong id="p2p-tax">—</strong><small id="p2p-count"></small></article><article class="tax-card"><span>Tổng ước tính theo kịch bản</span><strong id="tax-total" aria-live="polite">—</strong><small><a class="tax-guide-link" href="#guide">Cách tính và căn cứ pháp lý ↗</a></small></article></section>
+    <section class="metrics" aria-label="Tổng quan"><article class="metric-card"><div class="metric-label">Giao dịch Spot <span>↗</span></div><div class="metric-value" id="trade-count">0</div><div class="metric-foot">Trong khoảng thời gian đã chọn</div></article><article class="metric-card"><div class="metric-label">Tài sản nhận về <span>↓</span></div><div class="metric-value" id="received-total">—</div><div class="metric-foot">Tổng theo từng đồng coin</div></article></section>
+    <section class="workspace"><div id="history" class="panel transactions"><div class="panel-heading"><div><div class="eyebrow small">HOẠT ĐỘNG</div><h2>Giao dịch Spot</h2></div></div><div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Cặp</th><th>Chiều</th><th class="num">Khối lượng</th><th class="num">Giá</th><th class="num">Giá trị</th></tr></thead><tbody id="trade-rows"><tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Kết nối OKX, tải dữ liệu mẫu hoặc nhập CSV của bạn.</span></td></tr></tbody></table></div><div class="table-footer" id="table-footer">Tối đa 89 ngày giao dịch spot</div></div>
+      <aside class="side-column"><section class="panel assets"><div class="panel-heading"><div><div class="eyebrow small">LUỒNG TÀI SẢN</div><h2>Thuế Spot theo tài sản</h2></div><span class="round-icon">↗</span></div><p class="panel-copy">Số lượng chuyển đi / nhận về và thuế ước tính theo đồng đã bán.</p><div id="asset-list" class="asset-list"><div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div></div><div class="legend"><span><i class="dot-out"></i> Đã chuyển</span><span><i class="dot-in"></i> Nhận về</span></div></section>
       <section id="rates" class="panel rates"><div class="rate-top"><div><div class="eyebrow small">QUY ĐỔI THAM KHẢO</div><h2>Tỷ giá VND</h2></div><span class="rate-symbol">₫</span></div><p class="panel-copy">Lấy giá VND hiện tại từ CoinGecko hoặc nhập tay. Để lấy lại giá tự động, xóa giá đã nhập rồi bấm nút. Giá này có thể khác giá lúc giao dịch.</p><button class="button button-dark auto-rates" id="auto-rates" type="button">Lấy tỷ giá tự động</button><p id="rate-status" class="rate-status" role="status" aria-live="polite"></p><div id="rate-fields" class="rate-fields"><div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div></div></section></aside></section>
+    <section class="panel p2p-panel" id="p2p" aria-labelledby="p2p-title"><div class="panel-heading"><div><h2 id="p2p-title">Đơn bán P2P hoàn tất</h2><p class="panel-copy">API chỉ lấy Spot. Mở <a href="https://www.okx.com/vi/p2p/orders-new" target="_blank" rel="noreferrer">lịch sử P2P OKX ↗</a> và nhập mỗi đơn bán VND một lần theo giá trị trước phí.</p></div><button class="text-button" id="p2p-export" type="button">Xuất CSV P2P</button></div><form id="p2p-form" class="p2p-form"><label for="p2p-id">ID đơn duy nhất</label><input id="p2p-id" required maxlength="100"><label for="p2p-date">Ngày hoàn tất (Việt Nam)</label><input id="p2p-date" type="date" required><label for="p2p-vnd">Giá trị bán (VND)</label><input id="p2p-vnd" inputmode="numeric" pattern="[1-9][0-9]*" required><button class="button button-light" type="submit">Thêm đơn</button><label class="button button-light file-button">Nhập CSV P2P<input id="p2p-file" type="file" accept=".csv,text/csv"></label></form><p class="panel-copy">CSV gồm ba cột <code>id,date,vnd</code>. Ví dụ <code>P001,2026-07-02,21000000</code>. Thuế ước tính 0,1% từ 01/07/2026 theo ngày Việt Nam.</p><ul id="p2p-rows" class="p2p-rows" aria-live="polite"><li class="p2p-empty">Chưa có đơn P2P.</li></ul></section>
     <section id="guide" class="disclosure tax-guide" aria-labelledby="guide-title"><h2 id="guide-title">Cách tính thuế</h2>
-      <p class="tax-guide-intro">Dành cho cá nhân cư trú tại Việt Nam. Ứng dụng giả định mỗi lần khớp Spot đổi một tài sản số lấy tài sản khác đều là một lần chuyển nhượng chịu thuế. Đây là giả định để ước tính, chưa phải kết luận pháp lý cho từng giao dịch OKX.</p>
-      <div class="tax-formula"><span>Thuế ước tính cho một lần khớp Spot</span><strong>Số lượng × giá khớp × tỷ giá VND × 0,1%</strong></div>
-      <div class="tax-example"><b>Ví dụ</b><span>Bán 0,01 BTC với giá 80.000 USDT/BTC thu về 800 USDT trước phí. Với tỷ giá giả định 26.000 VND/USDT, giá trị chuyển nhượng là 20.800.000 VND. Thuế ước tính bằng 20.800.000 × 0,1% = <strong>20.800 VND</strong>.</span></div>
+      <p class="tax-guide-intro">Dành cho cá nhân cư trú tại Việt Nam. Bạn chọn phạm vi để so sánh kết quả. Lựa chọn này không quyết định nghĩa vụ thuế và không phải quyền chọn cách kê khai theo luật.</p>
+      <div class="tax-formula"><span>Bán Spot · tính cho từng lần khớp bán</span><strong>Số lượng bán × giá khớp × tỷ giá VND × 0,1%</strong></div>
+      <div class="tax-formula"><span>Bán P2P · tính cho từng đơn bán hoàn tất bằng VND</span><strong>Giá trị đơn bán bằng VND trước phí × 0,1%</strong></div>
+      <div class="tax-example"><b>Ví dụ</b><span>Bán 0,01 BTC với giá 80.000 USDT/BTC thu về 800 USDT. Giả sử 1 USDT bằng 26.000 VND, thuế Spot ước tính là <strong>20.800 VND</strong>. Nếu sau đó bán 800 USDT qua P2P được 21.000.000 VND, riêng P2P là <strong>21.000 VND</strong>. Chọn cả hai cho kết quả <strong>41.800 VND</strong> nếu giả định cả hai lần bán đều chịu thuế.</span></div>
+      <h3>Có phải chỉ tính lúc tiền về ngân hàng?</h3>
+      <p>Điều 62 Nghị định 253 không lấy ngày ngân hàng báo có làm điều kiện duy nhất. Việc giữ USDT sau khi bán BTC không tạo thêm một lần bán. Nếu bán tiếp USDT qua P2P, có hai lần bán trên cùng dòng vốn. Sao kê ngân hàng là chứng từ đối chiếu cho đơn P2P, đừng nhập thêm thành một giao dịch nữa.</p>
+      <p><b>Điểm chưa thống nhất.</b> Chưa tìm thấy hướng dẫn riêng kết luận phải cộng cả hai lần bán BTC → USDT → VND trên OKX, hoặc chỉ tính khi đổi sang VND. Các trả lời dưới đây giải quyết những tình huống khác nhau trên Binance, không thay thế văn bản pháp luật.</p>
+      <ul class="tax-guide-list">
+        <li><a href="https://portal.mof.gov.vn/hoidapcstc/home/cthoidap/166266" target="_blank" rel="noreferrer">Thuế tỉnh An Giang · câu 1 ↗</a> Với token đổi sang USDT trên Spot, nếu đủ điều kiện chuyển nhượng tài sản số thì chỉ tính chiều bán. Ứng dụng dùng cách hiểu này để ước tính Spot trên OKX.</li>
+        <li><a href="https://tpcp.mof.gov.vn/hoidapcstc/home/cthoidap/166757" target="_blank" rel="noreferrer">Thuế cơ sở 18 Hà Nội ↗</a> Với câu hỏi gồm Spot, Futures và bán USDT qua P2P trên sàn nước ngoài, đơn vị cho biết chưa có cơ sở hướng dẫn. Không thể từ đó kết luận được miễn thuế.</li>
+        <li><a href="https://ttcg.mof.gov.vn/hoidapcstc/home/cthoidap/166114" target="_blank" rel="noreferrer">Thuế tỉnh Cà Mau ↗</a> Trả lời về bán tài sản mã hóa và rút tiền, cơ quan thuế nêu mốc 27/03/2026 và khuyến nghị lưu lịch sử. <a href="https://www.mof.gov.vn/tin-tuc-tai-chinh/tin-tuc-su-kien-8/bo-tai-chinh-ban-hanh-thong-tu-so-322026tt-btc-ve-chinh-sach-thue-doi-voi-tai-san-ma-hoa" target="_blank" rel="noreferrer">Thông tư 32/2026/TT-BTC ↗</a> hướng dẫn thị trường thí điểm. Ứng dụng dùng mốc 01/07/2026 của luật cho cả hai kịch bản. Giao dịch trước đó cần xem xét riêng.</li>
+      </ul>
       <h3>Căn cứ pháp lý</h3>
       <ul class="tax-guide-list">
         <li>Điểm d khoản 10 Điều 3 Luật Thuế thu nhập cá nhân số 109/2025/QH15 (bản hợp nhất 112/VBHN-VPQH) liệt kê <q>Thu nhập từ chuyển nhượng tài sản số</q> trong nhóm thu nhập chịu thuế. <a href="https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/5/112-vbhn-vpqh.pdf#page=3" target="_blank" rel="noreferrer">Điều 3, trang 3 ↗</a></li>
@@ -559,12 +651,12 @@ render();
       </ul>
       <h3>Ứng dụng tính những giao dịch nào?</h3>
       <ul class="tax-guide-list">
-        <li>Ứng dụng dùng giờ khớp lệnh làm mốc ước tính, tính từ 00:00 ngày 01/07/2026 theo giờ Việt Nam. Mỗi lần khớp chỉ tính một lần theo đồng chuyển đi. Với cặp BTC-USDT, mua BTC thì tính vào USDT, bán BTC thì tính vào BTC.</li>
+        <li>Với Spot, ứng dụng dùng giờ khớp lệnh làm mốc ước tính, tính từ 00:00 ngày 01/07/2026 theo giờ Việt Nam. Chỉ lệnh bán đủ điều kiện được tính một lần theo tài sản số bán ra. Với cặp BTC-USDT, ứng dụng tính khi bán BTC và bỏ qua chiều mua BTC. Giữ USDT sau giao dịch không tạo thêm một lần bán trong ứng dụng.</li>
         <li>Ứng dụng dùng cùng một tỷ giá VND cho từng đồng định giá, ví dụ USDT. Bạn có thể lấy tỷ giá tham khảo từ CoinGecko hoặc nhập/sửa thủ công. Giá tự động là giá hiện tại và có thể khác giá tại thời điểm từng giao dịch.</li>
-        <li>Tổng thuế và CSV bao gồm mọi dòng trong bộ lọc hiện tại, kể cả các dòng ngoài 100 giao dịch hiển thị. Với dòng trước mốc áp dụng hoặc thiếu tỷ giá hợp lệ, ứng dụng bỏ qua khi cộng thuế và để trống cột <code>tax_vnd</code>. Ô trống không đồng nghĩa với miễn thuế.</li>
-        <li>Ứng dụng cộng số thuế chưa làm tròn rồi hiển thị đến đồng gần nhất. CSV giữ kết quả từng dòng. Phép tính không trừ giá vốn, khoản lỗ, phí hay thuế đã khấu trừ.</li>
+        <li>Tổng Spot và CSV Spot xét mọi dòng trong bộ lọc hiện tại, kể cả các dòng ngoài 100 giao dịch hiển thị. Lệnh mua và lệnh trước mốc áp dụng để trống cột <code>tax_vnd</code>. Lệnh bán đủ điều kiện nhưng thiếu tỷ giá cũng để trống và làm tổng Spot hiện “—”, tránh hiển thị tổng chưa đủ như số 0. Ô trống không đồng nghĩa với miễn thuế hay kết luận về giao dịch trước mốc.</li>
+        <li>Nếu một nguồn đã chọn không có dữ liệu từ mốc áp dụng trong kỳ hoặc thiếu tỷ giá cần thiết, tổng hiện “—”. Ứng dụng cộng số thuế chưa làm tròn rồi hiển thị đến đồng gần nhất. CSV giữ kết quả từng dòng. Phép tính không trừ giá vốn, khoản lỗ, phí hay thuế đã khấu trừ.</li>
       </ul>
-      <p class="tax-guide-note">Phạm vi chỉ gồm Spot. Ứng dụng chưa xử lý P2P, Convert, phái sinh, Earn hay giao dịch hoàn, hủy. Khi kê khai, hãy đối chiếu thời điểm nhận thu nhập, giá trị quy đổi và khoản đã khấu trừ với chứng từ thực tế.</p>
+      <p class="tax-guide-note">Ứng dụng chưa xử lý Convert, phái sinh, Earn hay giao dịch hoàn, hủy. Khi kê khai, hãy đối chiếu thời điểm nhận thu nhập, giá trị quy đổi và khoản đã khấu trừ với chứng từ thực tế.</p>
     </section>
     <footer><span>Tax VN <span class="footer-dot">·</span> Công cụ độc lập, không liên kết hoặc được OKX chứng thực.</span><span>Không lưu khóa API hoặc dữ liệu lên máy chủ.</span></footer>
   </main>

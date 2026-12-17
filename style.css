@@ -230,3 +230,12 @@ nav{gap:14px;font-size:12px}
 .api-help p,.dialog-api-help p{margin:8px 0 0;color:#aaa}
 .api-help a,.dialog-api-help a{color:#eee}
 .dialog-api-help{margin:0 0 14px;padding:10px 12px}
+.tax-controls,.tax-breakdown,.p2p-panel{margin:16px 0}.tax-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:13px}.tax-controls select,.p2p-form input{background:#111;color:#fff;border:1px solid #444;border-radius:7px;padding:9px}.tax-controls span{flex-basis:100%;color:#f0c674}.tax-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tax-breakdown article{display:grid;gap:9px;background:#111;border:1px solid #252525;border-radius:10px;padding:15px}.tax-breakdown span,.tax-breakdown small{color:var(--muted);font-size:12px}.tax-breakdown strong{font-size:22px}.p2p-panel{padding:18px}.p2p-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:9px;margin:14px 0}.p2p-form label{font-size:12px;color:#bbb}.p2p-form input{min-width:0}.p2p-rows{list-style:none;padding:0;margin:12px 0}.p2p-rows li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #252525;font-size:13px}.p2p-rows button{background:transparent;color:#ff6079;border:0;text-decoration:underline}.p2p-empty{color:#aaa}#tax-warning[hidden]{display:none}
+@media(max-width:580px){.tax-breakdown{grid-template-columns:1fr}.p2p-form{grid-template-columns:1fr 1fr}.p2p-form label{align-self:end}.tax-breakdown strong{font-size:20px}}
+.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tax-breakdown .tax-card{border-color:#888}.tax-card .tax-guide-link{margin:0}
+.p2p-panel a{color:#eee;text-decoration:underline}.p2p-rows span,.tax-breakdown strong{overflow-wrap:anywhere}
+.p2p-form{grid-template-columns:auto minmax(100px,1fr) auto minmax(150px,1fr) auto minmax(110px,1fr) auto auto;align-items:center}
+.p2p-form input[type=date]{color-scheme:dark}
+@media(max-width:1100px){.p2p-form{grid-template-columns:auto minmax(0,1fr)}}
+@media(max-width:480px){.p2p-form{grid-template-columns:minmax(0,1fr)}}
