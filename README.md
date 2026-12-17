@@ -6,17 +6,17 @@
 
 ## Sử dụng
 
-- Trên web, xem dữ liệu mẫu hoặc nhập CSV đã chuẩn hóa. GitHub phục vụ file tĩnh và có thể ghi nhận thông tin truy cập. Ứng dụng không tải lịch sử lên GitHub.
+- Trên web, chọn **Kết nối tài khoản OKX** để đọc Spot hoặc mở **Tùy chọn nâng cao** để nhập CSV Spot. GitHub phục vụ file tĩnh và có thể ghi nhận thông tin truy cập. Ứng dụng không tải lịch sử lên GitHub.
 - Để đồng bộ, chọn một trong hai nút **Kết nối OKX** trên GitHub Pages. Chỉ dùng API riêng có quyền Read, tắt Trade và Withdraw. Không nhập khóa vào issue, chat hoặc trang web khác. Tránh máy dùng chung, tiện ích lạ và lưu mật khẩu tự động.
-- Chọn 30 hoặc 89 ngày. Trình duyệt ký HMAC-SHA256 trên máy. API Key, passphrase, chữ ký và thời gian được gửi trực tiếp đến www.okx.com qua HTTPS. Secret Key dùng để ký trên máy. Không có proxy. Nếu khu vực tài khoản yêu cầu domain khác, mạng/CORS chặn kết nối hoặc đồng hồ máy sai, nhập CSV. Thông tin khóa được xóa khi đóng hộp thoại hoặc tải lại trang. Không tắt bảo mật trình duyệt.
-- Trong **Tỷ giá VND**, nhập tay hoặc bấm **Lấy tỷ giá tự động**. Ứng dụng cập nhật ô trống, giá mẫu và giá tự động, đồng thời giữ giá bạn đã sửa. Muốn dùng lại giá tự động, xóa giá trong ô rồi bấm nút. Nếu thiếu giá hoặc mất mạng, vẫn có thể nhập tay.
+- Chọn 30 hoặc 89 ngày để đọc Spot qua API. `fills-history` chỉ trả lịch sử khớp lệnh trong 3 tháng gần nhất và ứng dụng giới hạn API tối đa 89 ngày. Trình duyệt ký HMAC-SHA256 trên máy. API Key, passphrase, chữ ký và thời gian được gửi trực tiếp đến www.okx.com qua HTTPS. Secret Key dùng để ký trên máy. Không có proxy. Nếu khu vực tài khoản yêu cầu domain khác, mạng/CORS chặn kết nối hoặc đồng hồ máy sai, nhập CSV Spot trong **Tùy chọn nâng cao**. Thông tin khóa được xóa khi đóng hộp thoại hoặc tải lại trang. Không tắt bảo mật trình duyệt.
+- Trong **Tỷ giá VND**, nhập tay hoặc bấm **Lấy tỷ giá tự động**. Ứng dụng cập nhật ô trống và giá tự động, đồng thời giữ giá bạn đã sửa. Muốn dùng lại giá tự động, xóa giá trong ô rồi bấm nút. Nếu thiếu giá hoặc mất mạng, vẫn có thể nhập tay.
 - Nút này gửi yêu cầu HTTPS trực tiếp đến [CoinGecko](https://docs.coingecko.com/reference/simple-price) cho một danh sách cố định gồm USDT, BTC, ETH, USDC, DAI, OKB, SOL, FDUSD, PYUSD, USDG, XRP, DOGE, BNB, TRX và USDE. Dịch vụ thấy IP kết nối. Ứng dụng không gửi khóa OKX, lịch sử hay danh mục cá nhân trong yêu cầu này.
 - Mỗi đồng dùng chung một tỷ giá cho mọi giao dịch. Giá tự động là giá tham khảo gần nhất. Khi kê khai, cần đối chiếu giá tại thời điểm phát sinh thu nhập.
 - Dữ liệu trong phiên mất khi tải lại. File xuất chứa lịch sử tài chính, cần tự bảo vệ.
 
 ## CSV Spot
 
-Dùng dấu phẩy, số thập phân dùng dấu chấm, thời gian khớp lệnh Unix mili giây (API dùng fillTime), id duy nhất cho mỗi lần khớp. Không dùng dấu phân cách hàng nghìn hay dấu phẩy trong ô. Đây là định dạng của ứng dụng, cần chuyển cột từ sao kê nếu khác.
+Dùng CSV Spot cho kỳ dài hơn 3 tháng hoặc lệnh cũ hơn 3 tháng. API chỉ trả 3 tháng gần nhất và ứng dụng giới hạn tối đa 89 ngày. CSV thay thế dữ liệu Spot hiện có, không ghép với dữ liệu API. Dùng một tệp đủ cả kỳ rồi chọn **Tất cả ngày**. Tệp cần các cột `id,time,pair,side,qty,price`. Thời gian là Unix mili giây theo `fillTime`; số thập phân dùng dấu chấm. Không dùng dấu phân cách hàng nghìn hay dấu phẩy trong ô. Xem [tài liệu API OKX về lịch sử khớp lệnh 3 tháng](https://www.okx.com/docs-v5/en/#order-book-trading-trade-get-transaction-details-last-3-months).
 
 ~~~csv
 id,time,pair,side,qty,price

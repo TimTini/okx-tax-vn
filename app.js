@@ -42,18 +42,12 @@ function validTrade(t) {
 function setTrades(trades, source) {
   if (!trades.every(validTrade)) throw new Error('Giao dịch không hợp lệ.');
   if (new Set(trades.map(t => t.id)).size !== trades.length) throw new Error('Trùng ID giao dịch. Kiểm tra lại file CSV.');
-  if (state.source === 'dữ liệu mẫu' && source !== state.source) state.p2p = [];
-  if (!state.p2p.length || source === 'dữ liệu mẫu') byId('period').value = 'all';
+  if (!state.p2p.length) byId('period').value = 'all';
   pendingRates = null;
   byId('auto-rates').disabled = false;
   byId('rate-status').textContent = '';
   state.rates.clear();
   state.rateSources.clear();
-  if (source === 'dữ liệu mẫu') {
-    state.rates.set('USDT', '26000');
-    state.rates.set('BTC', '1560000000');
-    for (const q of state.rates.keys()) state.rateSources.set(q, 'Giá mẫu');
-  }
   state.trades = trades.map(t => ({ ...t, id: String(t.id), time: Number(t.time), qty: String(t.qty), price: String(t.price) })).sort((a, b) => b.time - a.time);
   state.source = source;
   const quotes = new Set(state.trades.map(t => pairParts(t.pair)[1]));
@@ -135,7 +129,7 @@ function render() {
   }
   byId('received-total').textContent = [...received].map(([a, v]) => `${fmt.format(v)} ${a}`).join(' · ') || '—';
   byId('table-footer').textContent = `Hiển thị ${Math.min(trades.length,100)}/${trades.length} giao dịch · Xuất CSV để xem chi tiết thuế`;
-  byId('trade-rows').innerHTML = trades.length ? trades.slice(0, 100).map(t => `<tr><td>${dateText(t.time)}</td><td class="pair">${esc(t.pair)}</td><td class="side ${t.side}">${t.side === 'buy' ? 'Mua' : 'Bán'}</td><td class="num qty">${esc(t.qty)} ${esc(pairParts(t.pair)[0])}</td><td class="num price">${esc(t.price)} ${esc(pairParts(t.pair)[1])}</td><td class="num value">${esc(multiply(t.qty, t.price))} ${esc(pairParts(t.pair)[1])}</td></tr>`).join('') : '<tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Nhập CSV hoặc chọn Xem dữ liệu mẫu để bắt đầu.</span></td></tr>';
+  byId('trade-rows').innerHTML = trades.length ? trades.slice(0, 100).map(t => `<tr><td>${dateText(t.time)}</td><td class="pair">${esc(t.pair)}</td><td class="side ${t.side}">${t.side === 'buy' ? 'Mua' : 'Bán'}</td><td class="num qty">${esc(t.qty)} ${esc(pairParts(t.pair)[0])}</td><td class="num price">${esc(t.price)} ${esc(pairParts(t.pair)[1])}</td><td class="num value">${esc(multiply(t.qty, t.price))} ${esc(pairParts(t.pair)[1])}</td></tr>`).join('') : '<tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Kết nối OKX hoặc nhập CSV Spot trong tùy chọn nâng cao.</span></td></tr>';
   byId('asset-list').innerHTML = [...new Set([...transferred.keys(), ...received.keys()])].map(a => `<div class="asset-row"><span class="asset-name">${esc(a)}</span><span class="asset-direction"><span class="sell">−${fmt.format(transferred.get(a) || 0)}</span> / <span class="buy">+${fmt.format(received.get(a) || 0)}</span></span><span class="asset-amount" data-tax-asset="${esc(a)}" title="Thuế ước tính"></span></div>`).join('') || '<div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div>';
   updateTax(trades);
   const orders = filteredP2P();
@@ -227,11 +221,9 @@ function validP2P({ id, date, vnd }) {
     /^[1-9]\d*$/.test(vnd) && Number.isSafeInteger(Number(vnd));
 }
 function addP2P(rows) {
-  const demo = state.source === 'dữ liệu mẫu';
-  const orders = demo ? rows : state.p2p.concat(rows);
+  const orders = state.p2p.concat(rows);
   if (!rows.length || !rows.every(validP2P) || new Set(orders.map(t => t.id)).size !== orders.length)
     throw new Error('Đơn P2P không hợp lệ hoặc ID bị trùng. Không có dòng nào được thêm.');
-  if (demo) setTrades([], '');
   state.p2p = orders;
   render();
 }
@@ -258,14 +250,6 @@ byId('p2p-file').onchange = async e => {
 byId('p2p-export').onclick = () => download('okx-p2p.csv', ['id,date,vnd,tax_vnd',
   ...filteredP2P().map(t => [t.id, t.date, t.vnd, t.date >= '2026-07-01' ? perThousand(t.vnd) : ''].join(','))
 ].join('\r\n'));
-byId('demo').onclick = () => {
-  if (state.source !== 'dữ liệu mẫu' && (state.trades.length || state.p2p.length) && !confirm('Thay toàn bộ dữ liệu trong phiên bằng dữ liệu mẫu?')) return;
-  state.p2p = [{ id: 'demo-p2p-1', date: '2026-07-20', vnd: '5200000' }]; setTrades([
-  { id: 'demo-1', time: Date.parse('2026-07-12T09:30:00+07:00'), pair: 'BTC-USDT', side: 'buy', qty: '0.015', price: '60000' },
-  { id: 'demo-2', time: Date.parse('2026-07-14T14:05:00+07:00'), pair: 'ETH-USDT', side: 'buy', qty: '0.35', price: '3200' },
-  { id: 'demo-3', time: Date.parse('2026-06-22T11:00:00+07:00'), pair: 'BTC-USDT', side: 'sell', qty: '0.004', price: '58000' },
-  { id: 'demo-4', time: Date.parse('2026-07-17T17:20:00+07:00'), pair: 'ETH-BTC', side: 'sell', qty: '0.12', price: '0.052' },
-], 'dữ liệu mẫu'); };
 byId('csv-file').onchange = async e => { try { const rows = parseCSV(await e.target.files[0].text(), ['id', 'time', 'pair', 'side', 'qty', 'price']).map(t => ({ ...t, time: /^\d{13}$/.test(t.time) ? Number(t.time) : NaN })); if (!rows.length || rows.some(t => !validTrade(t))) throw new Error('Có dòng giao dịch không hợp lệ. Thời gian phải là epoch mili giây; side là buy hoặc sell.'); setTrades(rows, 'CSV'); toast(`Đã nhập ${rows.length} giao dịch.`); } catch (err) { toast(err.message); } finally { e.target.value = ''; } };
 byId('export').onclick = () => download('okx-spot.csv', ['id,time,pair,side,qty,price,tax_vnd', ...filteredTrades().map(t => [t.id, t.time, t.pair, t.side, t.qty, t.price, estimate(t) ?? ''].map(csvCell).join(','))].join('\r\n'));
 byId('clear').onclick = () => { state.p2p = []; byId('p2p-form').reset(); setTrades([], ''); toast('Đã xóa dữ liệu trong phiên.'); };
@@ -280,7 +264,7 @@ byId('api-form').onsubmit = async e => {
   const data = new FormData(e.currentTarget), credentials = Object.fromEntries(['key', 'secret', 'passphrase'].map(k => [k, data.get(k)]));
   byId('api-error').textContent = 'Đang đọc dữ liệu spot…';
   try { const trades = await loadSpot({ ...credentials, signal: request.signal, days: Number(data.get('days')) }); if (request.signal.aborted) return; setTrades(trades, 'OKX'); byId('api-dialog').close(); toast(`Đã tải ${trades.length} giao dịch spot.`); }
-  catch (err) { if (request.signal.aborted) return; byId('api-error').textContent = (err.message || 'Không thể tải dữ liệu từ OKX.') + ' Kiểm tra mạng/CORS hoặc nhập CSV.'; }
+  catch (err) { if (request.signal.aborted) return; byId('api-error').textContent = (err.message || 'Không thể tải dữ liệu từ OKX.') + ' Kiểm tra mạng/CORS. API chỉ trả 3 tháng gần nhất, ứng dụng giới hạn tối đa 89 ngày. Với kỳ dài hơn hoặc lệnh cũ hơn, xem Tùy chọn nâng cao để nhập CSV Spot.'; }
   finally { request = null; submit.disabled = false; byId('api-form').reset(); credentials.key = credentials.secret = credentials.passphrase = ''; }
 };
 render();
