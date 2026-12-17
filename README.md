@@ -9,7 +9,9 @@
 - Trên web, xem dữ liệu mẫu hoặc nhập CSV đã chuẩn hóa. GitHub phục vụ file tĩnh và có thể ghi nhận thông tin truy cập. Ứng dụng không tải lịch sử lên GitHub.
 - Để đồng bộ, tải okx-local.html và mở file đã tải bằng Chrome. Kiểm tra nguồn file trước khi mở. Chỉ dùng API riêng có quyền Read, tắt Trade và Withdraw. Không nhập khóa vào issue, chat hoặc trang web. Tránh máy dùng chung, tiện ích lạ và lưu mật khẩu tự động.
 - Chọn 30 hoặc 89 ngày. Trình duyệt ký HMAC-SHA256 trên máy. API Key, passphrase, chữ ký và thời gian được gửi trực tiếp đến www.okx.com qua HTTPS. Secret Key dùng để ký trên máy. Không có proxy. Nếu khu vực tài khoản yêu cầu domain khác, trình duyệt chặn CORS hoặc đồng hồ máy sai, dùng CSV. Không tắt bảo mật trình duyệt.
-- Nhập tỷ giá VND cho từng đồng định giá. Một tỷ giá chung cho mỗi đồng chỉ phục vụ ước tính. Giá thực tế cần được đối chiếu tại thời điểm phát sinh thu nhập. Không coi USDT là USD.
+- Trong **Tỷ giá VND**, nhập tay hoặc bấm **Lấy tỷ giá tự động**. Ứng dụng cập nhật ô trống, giá mẫu và giá tự động, đồng thời giữ giá bạn đã sửa. Muốn dùng lại giá tự động, xóa giá trong ô rồi bấm nút. Nếu thiếu giá hoặc mất mạng, vẫn có thể nhập tay.
+- Nút này gửi yêu cầu HTTPS trực tiếp đến [CoinGecko](https://docs.coingecko.com/reference/simple-price) cho một danh sách cố định gồm USDT, BTC, ETH, USDC, DAI, OKB, SOL, FDUSD, PYUSD, USDG, XRP, DOGE, BNB, TRX và USDE. Dịch vụ thấy IP kết nối. Ứng dụng không gửi khóa OKX, lịch sử hay danh mục cá nhân trong yêu cầu này.
+- Mỗi đồng dùng chung một tỷ giá cho mọi giao dịch. Giá tự động là giá tham khảo gần nhất. Khi kê khai, cần đối chiếu giá tại thời điểm phát sinh thu nhập.
 - Dữ liệu trong phiên mất khi tải lại. File xuất chứa lịch sử tài chính, cần tự bảo vệ.
 
 ## CSV đầu vào

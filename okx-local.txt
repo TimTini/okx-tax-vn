@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-MlQ3b1xR9BP81Vy0udmSYsC7SzrC8MAEEX6bwtJZJhg='; style-src 'sha256-9FF+wtF+k7Vlgb5O4ypMHQ/d2gmo8MU4SclNiqIcPGI='; img-src 'self' data:; connect-src https://www.okx.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-qGzSwxAOeFsQjH8awP/YReIFXOidEUrgKie7KbS7fbY='; style-src 'sha256-swkDNH7pIbH81iyGKzYwais+EkGiE9GJAg+3qfoVDhc='; img-src 'self' data:; connect-src 'self' https://www.okx.com https://api.coingecko.com; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="theme-color" content="#080808">
   <title>Sổ giao dịch · OKX Tax VN</title>
   <style>:root{color-scheme:dark;--ink:#fff;--muted:#aaa;--line:#252525;--paper:#000;--card:#121212;--green:#32d397;--red:#ff6079;font-family:Inter,"Segoe UI",Arial,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility}
@@ -96,6 +96,11 @@ th:first-child,td:first-child{padding-left:18px}
 .rate-symbol{font-size:17px;background:#252525;color:#eee}
 .rate-fields{display:grid;gap:8px}
 .rate-row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;font-size:12px}
+.auto-rates{margin-bottom:8px}
+.rate-status,.rate-source{display:block;min-height:1em;color:#aaa;font-size:11px;line-height:1.45}
+.rate-status{margin:0 0 10px}
+.rate-row>div{min-width:0}
+.rate-row input{box-sizing:border-box}
 .rate-row label{font-weight:650}
 .rate-row input{width:100%;border:1px solid #252525;background:#121212;padding:8px;border-radius:8px;text-align:right;font-size:12px;color:#eee;font-variant-numeric:tabular-nums}
 .rate-row input:focus{outline:2px solid #aaa;border-color:transparent}
@@ -288,7 +293,9 @@ async function loadSpot({ key, secret, passphrase, days, signal }) {
 
 
 const byId = (id) => document.getElementById(id);
-const state = { trades: [], rates: new Map(), source: '' };
+const state = { trades: [], rates: new Map(), rateSources: new Map(), source: '' };
+const symbols = { USDT: 'tether', BTC: 'bitcoin', ETH: 'ethereum', USDC: 'usd-coin', DAI: 'dai', OKB: 'okb', SOL: 'solana', FDUSD: 'first-digital-usd', PYUSD: 'paypal-usd', USDG: 'global-dollar', XRP: 'ripple', DOGE: 'dogecoin', BNB: 'binancecoin', TRX: 'tron', USDE: 'ethena-usde' };
+let pendingRates;
 const taxStart = Date.parse('2026-07-01T00:00:00+07:00');
 const fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 8 });
 const money = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -328,10 +335,15 @@ function setTrades(trades, source) {
   if (!trades.every(validTrade)) throw new Error('Giao dịch không hợp lệ.');
   if (new Set(trades.map(t => t.id)).size !== trades.length) throw new Error('Trùng ID giao dịch. Kiểm tra lại file CSV.');
   byId('period').value = 'all';
+  pendingRates = null;
+  byId('auto-rates').disabled = false;
+  byId('rate-status').textContent = '';
   state.rates.clear();
+  state.rateSources.clear();
   if (source === 'dữ liệu mẫu') {
     state.rates.set('USDT', '26000');
     state.rates.set('BTC', '1560000000');
+    for (const q of state.rates.keys()) state.rateSources.set(q, 'Giá mẫu');
   }
   state.trades = trades.map(t => ({ ...t, id: String(t.id), time: Number(t.time), qty: String(t.qty), price: String(t.price) })).sort((a, b) => b.time - a.time);
   state.source = source;
@@ -397,9 +409,64 @@ function render() {
   byId('trade-rows').innerHTML = trades.length ? trades.slice(0, 100).map(t => `<tr><td>${dateText(t.time)}</td><td class="pair">${esc(t.pair)}</td><td class="side ${t.side}">${t.side === 'buy' ? 'Mua' : 'Bán'}</td><td class="num qty">${esc(t.qty)} ${esc(pairParts(t.pair)[0])}</td><td class="num price">${esc(t.price)} ${esc(pairParts(t.pair)[1])}</td><td class="num value">${esc(multiply(t.qty, t.price))} ${esc(pairParts(t.pair)[1])}</td></tr>`).join('') : '<tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Nhập CSV hoặc chọn Xem dữ liệu mẫu để bắt đầu.</span></td></tr>';
   byId('asset-list').innerHTML = [...new Set([...transferred.keys(), ...received.keys()])].map(a => `<div class="asset-row"><span class="asset-name">${esc(a)}</span><span class="asset-direction"><span class="sell">−${fmt.format(transferred.get(a) || 0)}</span> / <span class="buy">+${fmt.format(received.get(a) || 0)}</span></span><span class="asset-amount" data-tax-asset="${esc(a)}" title="Thuế ước tính"></span></div>`).join('') || '<div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div>';
   updateTax(trades);
-  byId('rate-fields').innerHTML = [...new Set(state.trades.map(t => pairParts(t.pair)[1]))].map(q => `<div class="rate-row"><label for="rate-${esc(q)}">1 ${esc(q)} <small>→ VND</small></label><input id="rate-${esc(q)}" data-quote="${esc(q)}" inputmode="decimal" value="${esc(state.rates.get(q) || '')}" placeholder="Nhập tỷ giá"></div>`).join('') || '<div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div>';
-  byId('rate-fields').querySelectorAll('input').forEach(input => input.addEventListener('input', () => { state.rates.set(input.dataset.quote, input.value.trim()); updateTax(trades); }));
+  byId('rate-fields').innerHTML = [...new Set(state.trades.map(t => pairParts(t.pair)[1]))].map(q => `<div class="rate-row"><label for="rate-${esc(q)}">1 ${esc(q)} <small>→ VND</small></label><div><input id="rate-${esc(q)}" data-quote="${esc(q)}" inputmode="decimal" value="${esc(state.rates.get(q) || '')}" placeholder="Nhập tỷ giá"><small class="rate-source" data-rate-source="${esc(q)}">${esc(state.rateSources.get(q) || '')}</small></div></div>`).join('') || '<div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div>';
+  byId('rate-fields').querySelectorAll('input').forEach(input => input.addEventListener('input', () => {
+    const quote = input.dataset.quote;
+    pendingRates?.delete(quote);
+    state.rates.set(quote, input.value.trim());
+    state.rateSources.delete(quote);
+    input.nextElementSibling.textContent = '';
+    byId('rate-status').textContent = '';
+    updateTax(filteredTrades());
+  }));
 }
+byId('auto-rates').onclick = async () => {
+  const button = byId('auto-rates'), status = byId('rate-status');
+  const targets = new Set([...state.rates.keys()].filter(q => !state.rates.get(q) || state.rateSources.has(q)));
+  if (!targets.size) {
+    status.textContent = state.rates.size ? 'Đang giữ giá nhập tay. Xóa giá trong ô cần cập nhật rồi thử lại.' : 'Nhập giao dịch trước khi lấy tỷ giá.';
+    return;
+  }
+  pendingRates = targets;
+  button.disabled = true;
+  status.textContent = 'Đang lấy tỷ giá từ CoinGecko…';
+  try {
+    // A fixed list keeps portfolio symbols out of the request.
+    const ids = Object.values(symbols).join(',');
+    const response = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=vnd&include_last_updated_at=true`, {
+      credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (pendingRates !== targets) return;
+    const now = Date.now(), missing = [];
+    for (const q of targets) {
+      const entry = data?.[symbols[q]];
+      const value = entry?.vnd, time = entry?.last_updated_at * 1000;
+      if (!Number.isFinite(value) || value <= 0 || !/^\d+(?:\.\d+)?$/.test(String(value)) ||
+          !Number.isSafeInteger(time) || time > now + 60000 || now - time > 3600000) {
+        missing.push(q);
+        continue;
+      }
+      const label = 'CoinGecko · ' + dateText(time) + ' (VN)';
+      state.rates.set(q, String(value));
+      state.rateSources.set(q, label);
+      const input = byId('rate-' + q);
+      input.value = value;
+      input.nextElementSibling.textContent = label;
+    }
+    updateTax(filteredTrades());
+    status.textContent = missing.length ? 'Chưa có giá mới cho ' + missing.join(', ') + '. Kiểm tra hoặc nhập tay.' :
+      targets.size ? 'Đã cập nhật ' + targets.size + ' tỷ giá.' : 'Đã giữ giá nhập tay.';
+  } catch {
+    if (pendingRates === targets) status.textContent = 'Không lấy được giá từ CoinGecko. Bạn có thể nhập tay hoặc thử lại.';
+  } finally {
+    if (pendingRates === targets) {
+      pendingRates = null;
+      button.disabled = false;
+    }
+  }
+};
 function toast(message) { const el = byId('toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3000); }
 function csvCell(v) { return `"${String(v).replace(/"/g, '""')}"`; }
 function parseCSV(text) {
@@ -446,7 +513,7 @@ byId('demo').onclick = () => setTrades([
 ], 'dữ liệu mẫu');
 byId('csv-file').onchange = async e => { try { const rows = parseCSV(await e.target.files[0].text()); if (!rows.length || rows.some(t => !validTrade(t))) throw new Error('Có dòng giao dịch không hợp lệ. Thời gian phải là epoch mili giây; side là buy hoặc sell.'); setTrades(rows, 'CSV'); toast(`Đã nhập ${rows.length} giao dịch.`); } catch (err) { toast(err.message); } finally { e.target.value = ''; } };
 byId('export').onclick = () => download('okx-spot.csv', ['id,time,pair,side,qty,price,tax_vnd', ...filteredTrades().map(t => [t.id, t.time, t.pair, t.side, t.qty, t.price, estimate(t) ?? ''].map(csvCell).join(','))].join('\r\n'));
-byId('clear').onclick = () => { state.trades = []; state.rates.clear(); state.source = ''; render(); toast('Đã xóa dữ liệu trong phiên.'); };
+byId('clear').onclick = () => { setTrades([], ''); toast('Đã xóa dữ liệu trong phiên.'); };
 if (!offline) byId('api-dialog').remove();
 else {
 let request;
@@ -473,11 +540,11 @@ render();
   <main id="top"><nav aria-label="Điều hướng"><a href="#top">Tổng quan</a><a href="#history">Lịch sử giao dịch</a><a href="#rates">Tỷ giá</a><a href="#guide">Cách tính</a></nav>
     <section class="hero"><div><div class="eyebrow"><span class="eyebrow-dot"></span> SỔ GIAO DỊCH CÁ NHÂN</div><h1>Tổng quan thuế <em>Spot</em></h1><p>Ước tính 0,1% trên giá trị chuyển nhượng từ 01/07/2026. Công cụ độc lập với OKX.</p></div><div class="hero-note"><span class="note-mark">✳</span><span>Cá nhân cư trú tại Việt Nam<br><b>Không thay thế tư vấn thuế</b></span></div></section>
     <section class="toolbar" aria-label="Quản lý dữ liệu"><div class="toolbar-left"><button class="button button-dark" id="open-api-hero"><span>＋</span> Kết nối tài khoản OKX</button><button class="button button-light" id="demo"><span>◷</span> Xem dữ liệu mẫu</button><label class="button button-light file-button"><span>↑</span> Nhập CSV<input id="csv-file" type="file" accept=".csv,text/csv"></label></div><div class="toolbar-right"><span id="data-status">Chưa có giao dịch</span><button class="text-button" id="export" disabled>Xuất CSV ↓</button><button class="text-button danger" id="clear" disabled>Xóa dữ liệu</button></div></section>
-    <details class="api-help"><summary>Cách tạo khóa API OKX chỉ đọc</summary><ol><li>Trên trang OKX, vào <b>Hồ sơ &gt; API và kết nối &gt; Tạo mã API</b>. Trong ứng dụng, vào <b>Menu &gt; mã API &gt; Tạo mã API</b>. Xem <a href="https://www.okx.com/vi/help/api-faq#làm-thế-nào-để-tôi-tạo-mã-api" target="_blank" rel="noreferrer">hướng dẫn tạo mã API chính thức của OKX ↗</a> trong tab mới. Nếu trang chưa cuộn đến mục cần tìm, nhấn Ctrl+F (hoặc dùng Tìm trên trang trên điện thoại) và tìm “Làm thế nào để tôi tạo mã API?”. Đọc phần <b>Trên Web</b> hoặc <b>Trên Ứng dụng</b>.</li><li>Đặt tên khóa, chọn đúng tài khoản và tạo API cá nhân tiêu chuẩn, không chọn khóa bên thứ ba.</li><li>Chỉ bật <b>Read (Đọc)</b> để lấy lịch sử khớp lệnh Spot. Tắt <b>Trade (Giao dịch)</b> và <b>Withdraw (Rút tiền)</b>. Có thể giới hạn khóa bằng IP công khai cố định.</li><li>Tự đặt <b>Passphrase</b> (Câu diễn giải) riêng cho khóa API, khác mật khẩu đăng nhập. Chỉ xác minh trên OKX. Lưu riêng <b>API Key</b>, <b>Secret Key</b> và Passphrase vừa đặt. Không chia sẻ ba thông tin này hoặc mã OTP.</li><li>Nếu đang dùng GitHub Pages, chọn <b>Tải bản kết nối OKX</b> và mở tệp HTML đã tải về trên máy. Trong tệp HTML trên máy, chọn <b>Kết nối OKX</b>. Nhập API Key, Secret Key và Passphrase, chọn 30 hoặc 89 ngày rồi bấm <b>Đọc giao dịch spot</b>. Nhập tỷ giá VND để xem ước tính thuế. Nếu không kết nối, có thể nhập CSV.</li></ol><p>Chỉ nhập khóa trong bản HTML đã tải. Bản này gửi yêu cầu trực tiếp đến OKX và dùng Secret Key để ký trên máy.</p></details>
+    <details class="api-help"><summary>Cách tạo khóa API OKX chỉ đọc</summary><ol><li>Trên trang OKX, vào <b>Hồ sơ &gt; API và kết nối &gt; Tạo mã API</b>. Trong ứng dụng, vào <b>Menu &gt; mã API &gt; Tạo mã API</b>. Xem <a href="https://www.okx.com/vi/help/api-faq#làm-thế-nào-để-tôi-tạo-mã-api" target="_blank" rel="noreferrer">hướng dẫn tạo mã API chính thức của OKX ↗</a> trong tab mới. Nếu trang chưa cuộn đến mục cần tìm, nhấn Ctrl+F (hoặc dùng Tìm trên trang trên điện thoại) và tìm “Làm thế nào để tôi tạo mã API?”. Đọc phần <b>Trên Web</b> hoặc <b>Trên Ứng dụng</b>.</li><li>Đặt tên khóa, chọn đúng tài khoản và tạo API cá nhân tiêu chuẩn, không chọn khóa bên thứ ba.</li><li>Chỉ bật <b>Read (Đọc)</b> để lấy lịch sử khớp lệnh Spot. Tắt <b>Trade (Giao dịch)</b> và <b>Withdraw (Rút tiền)</b>. Có thể giới hạn khóa bằng IP công khai cố định.</li><li>Tự đặt <b>Passphrase</b> (Câu diễn giải) riêng cho khóa API, khác mật khẩu đăng nhập. Chỉ xác minh trên OKX. Lưu riêng <b>API Key</b>, <b>Secret Key</b> và Passphrase vừa đặt. Không chia sẻ ba thông tin này hoặc mã OTP.</li><li>Nếu đang dùng GitHub Pages, chọn <b>Tải bản kết nối OKX</b> và mở tệp HTML đã tải về trên máy. Trong tệp HTML trên máy, chọn <b>Kết nối OKX</b>. Nhập API Key, Secret Key và Passphrase, chọn 30 hoặc 89 ngày rồi bấm <b>Đọc giao dịch spot</b>. Bấm Lấy tỷ giá tự động hoặc nhập tỷ giá VND để xem ước tính thuế. Nếu không kết nối, có thể nhập CSV.</li></ol><p>Chỉ nhập khóa trong bản HTML đã tải. Bản này gửi yêu cầu trực tiếp đến OKX và dùng Secret Key để ký trên máy.</p></details>
     <section class="metrics" aria-label="Tổng quan"><article class="metric-card"><div class="metric-label">Giao dịch Spot <span>↗</span></div><div class="metric-value" id="trade-count">0</div><div class="metric-foot">Trong khoảng thời gian đã chọn</div></article><article class="metric-card"><div class="metric-label">Tài sản nhận về <span>↓</span></div><div class="metric-value" id="received-total">—</div><div class="metric-foot">Tổng theo từng đồng coin</div></article><article class="metric-card tax-card"><div class="metric-label">Thuế ước tính <span>◈</span></div><div class="metric-value" id="tax-total">—</div><div class="metric-foot"><span id="coverage">0,1% giá trị chuyển nhượng</span><a class="tax-guide-link" href="#guide">Cách tính thuế ↓</a></div></article></section>
     <section class="workspace"><div id="history" class="panel transactions"><div class="panel-heading"><div><div class="eyebrow small">HOẠT ĐỘNG</div><h2>Giao dịch gần đây</h2></div><label class="select-wrap"><span class="sr-only">Lọc thời gian</span><select id="period"><option value="30">30 ngày</option><option value="89">89 ngày</option><option value="all">Tất cả</option></select></label></div><div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Cặp</th><th>Chiều</th><th class="num">Khối lượng</th><th class="num">Giá</th><th class="num">Giá trị</th></tr></thead><tbody id="trade-rows"><tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Kết nối OKX, tải dữ liệu mẫu hoặc nhập CSV của bạn.</span></td></tr></tbody></table></div><div class="table-footer" id="table-footer">Tối đa 89 ngày giao dịch spot</div></div>
       <aside class="side-column"><section class="panel assets"><div class="panel-heading"><div><div class="eyebrow small">LUỒNG TÀI SẢN</div><h2>Thuế theo tài sản</h2></div><span class="round-icon">↗</span></div><p class="panel-copy">Số lượng chuyển đi / nhận về và thuế ước tính theo đồng chuyển đi.</p><div id="asset-list" class="asset-list"><div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div></div><div class="legend"><span><i class="dot-out"></i> Đã chuyển</span><span><i class="dot-in"></i> Nhận về</span></div></section>
-      <section id="rates" class="panel rates"><div class="rate-top"><div><div class="eyebrow small">QUY ĐỔI THAM KHẢO</div><h2>Tỷ giá VND</h2></div><span class="rate-symbol">₫</span></div><p class="panel-copy">Nhập số VND cho mỗi 1 đồng báo giá. Chỉ dùng để ước tính, không tự lấy tỷ giá.</p><div id="rate-fields" class="rate-fields"><div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div></div></section></aside></section>
+      <section id="rates" class="panel rates"><div class="rate-top"><div><div class="eyebrow small">QUY ĐỔI THAM KHẢO</div><h2>Tỷ giá VND</h2></div><span class="rate-symbol">₫</span></div><p class="panel-copy">Lấy giá VND hiện tại từ CoinGecko hoặc nhập tay. Để lấy lại giá tự động, xóa giá đã nhập rồi bấm nút. Giá này có thể khác giá lúc giao dịch.</p><button class="button button-dark auto-rates" id="auto-rates" type="button">Lấy tỷ giá tự động</button><p id="rate-status" class="rate-status" role="status" aria-live="polite"></p><div id="rate-fields" class="rate-fields"><div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div></div></section></aside></section>
     <section id="guide" class="disclosure tax-guide" aria-labelledby="guide-title"><h2 id="guide-title">Cách tính thuế</h2>
       <p class="tax-guide-intro">Dành cho cá nhân cư trú tại Việt Nam. Ứng dụng giả định mỗi lần khớp Spot đổi một tài sản số lấy tài sản khác đều là một lần chuyển nhượng chịu thuế. Đây là giả định để ước tính, chưa phải kết luận pháp lý cho từng giao dịch OKX.</p>
       <div class="tax-formula"><span>Thuế ước tính cho một lần khớp Spot</span><strong>Số lượng × giá khớp × tỷ giá VND × 0,1%</strong></div>
@@ -493,7 +560,7 @@ render();
       <h3>Ứng dụng tính những giao dịch nào?</h3>
       <ul class="tax-guide-list">
         <li>Ứng dụng dùng giờ khớp lệnh làm mốc ước tính, tính từ 00:00 ngày 01/07/2026 theo giờ Việt Nam. Mỗi lần khớp chỉ tính một lần theo đồng chuyển đi. Với cặp BTC-USDT, mua BTC thì tính vào USDT, bán BTC thì tính vào BTC.</li>
-        <li>Ứng dụng dùng cùng một tỷ giá VND do bạn nhập cho từng đồng định giá, ví dụ USDT. Tỷ giá này có thể khác giá thị trường tại thời điểm từng giao dịch.</li>
+        <li>Ứng dụng dùng cùng một tỷ giá VND cho từng đồng định giá, ví dụ USDT. Bạn có thể lấy tỷ giá tham khảo từ CoinGecko hoặc nhập/sửa thủ công. Giá tự động là giá hiện tại và có thể khác giá tại thời điểm từng giao dịch.</li>
         <li>Tổng thuế và CSV bao gồm mọi dòng trong bộ lọc hiện tại, kể cả các dòng ngoài 100 giao dịch hiển thị. Với dòng trước mốc áp dụng hoặc thiếu tỷ giá hợp lệ, ứng dụng bỏ qua khi cộng thuế và để trống cột <code>tax_vnd</code>. Ô trống không đồng nghĩa với miễn thuế.</li>
         <li>Ứng dụng cộng số thuế chưa làm tròn rồi hiển thị đến đồng gần nhất. CSV giữ kết quả từng dòng. Phép tính không trừ giá vốn, khoản lỗ, phí hay thuế đã khấu trừ.</li>
       </ul>

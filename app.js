@@ -1,7 +1,9 @@
 import { loadSpot } from './okx.js';
 
 const byId = (id) => document.getElementById(id);
-const state = { trades: [], rates: new Map(), source: '' };
+const state = { trades: [], rates: new Map(), rateSources: new Map(), source: '' };
+const symbols = { USDT: 'tether', BTC: 'bitcoin', ETH: 'ethereum', USDC: 'usd-coin', DAI: 'dai', OKB: 'okb', SOL: 'solana', FDUSD: 'first-digital-usd', PYUSD: 'paypal-usd', USDG: 'global-dollar', XRP: 'ripple', DOGE: 'dogecoin', BNB: 'binancecoin', TRX: 'tron', USDE: 'ethena-usde' };
+let pendingRates;
 const taxStart = Date.parse('2026-07-01T00:00:00+07:00');
 const fmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 8 });
 const money = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -41,10 +43,15 @@ function setTrades(trades, source) {
   if (!trades.every(validTrade)) throw new Error('Giao dịch không hợp lệ.');
   if (new Set(trades.map(t => t.id)).size !== trades.length) throw new Error('Trùng ID giao dịch. Kiểm tra lại file CSV.');
   byId('period').value = 'all';
+  pendingRates = null;
+  byId('auto-rates').disabled = false;
+  byId('rate-status').textContent = '';
   state.rates.clear();
+  state.rateSources.clear();
   if (source === 'dữ liệu mẫu') {
     state.rates.set('USDT', '26000');
     state.rates.set('BTC', '1560000000');
+    for (const q of state.rates.keys()) state.rateSources.set(q, 'Giá mẫu');
   }
   state.trades = trades.map(t => ({ ...t, id: String(t.id), time: Number(t.time), qty: String(t.qty), price: String(t.price) })).sort((a, b) => b.time - a.time);
   state.source = source;
@@ -110,9 +117,64 @@ function render() {
   byId('trade-rows').innerHTML = trades.length ? trades.slice(0, 100).map(t => `<tr><td>${dateText(t.time)}</td><td class="pair">${esc(t.pair)}</td><td class="side ${t.side}">${t.side === 'buy' ? 'Mua' : 'Bán'}</td><td class="num qty">${esc(t.qty)} ${esc(pairParts(t.pair)[0])}</td><td class="num price">${esc(t.price)} ${esc(pairParts(t.pair)[1])}</td><td class="num value">${esc(multiply(t.qty, t.price))} ${esc(pairParts(t.pair)[1])}</td></tr>`).join('') : '<tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Nhập CSV hoặc chọn Xem dữ liệu mẫu để bắt đầu.</span></td></tr>';
   byId('asset-list').innerHTML = [...new Set([...transferred.keys(), ...received.keys()])].map(a => `<div class="asset-row"><span class="asset-name">${esc(a)}</span><span class="asset-direction"><span class="sell">−${fmt.format(transferred.get(a) || 0)}</span> / <span class="buy">+${fmt.format(received.get(a) || 0)}</span></span><span class="asset-amount" data-tax-asset="${esc(a)}" title="Thuế ước tính"></span></div>`).join('') || '<div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div>';
   updateTax(trades);
-  byId('rate-fields').innerHTML = [...new Set(state.trades.map(t => pairParts(t.pair)[1]))].map(q => `<div class="rate-row"><label for="rate-${esc(q)}">1 ${esc(q)} <small>→ VND</small></label><input id="rate-${esc(q)}" data-quote="${esc(q)}" inputmode="decimal" value="${esc(state.rates.get(q) || '')}" placeholder="Nhập tỷ giá"></div>`).join('') || '<div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div>';
-  byId('rate-fields').querySelectorAll('input').forEach(input => input.addEventListener('input', () => { state.rates.set(input.dataset.quote, input.value.trim()); updateTax(trades); }));
+  byId('rate-fields').innerHTML = [...new Set(state.trades.map(t => pairParts(t.pair)[1]))].map(q => `<div class="rate-row"><label for="rate-${esc(q)}">1 ${esc(q)} <small>→ VND</small></label><div><input id="rate-${esc(q)}" data-quote="${esc(q)}" inputmode="decimal" value="${esc(state.rates.get(q) || '')}" placeholder="Nhập tỷ giá"><small class="rate-source" data-rate-source="${esc(q)}">${esc(state.rateSources.get(q) || '')}</small></div></div>`).join('') || '<div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div>';
+  byId('rate-fields').querySelectorAll('input').forEach(input => input.addEventListener('input', () => {
+    const quote = input.dataset.quote;
+    pendingRates?.delete(quote);
+    state.rates.set(quote, input.value.trim());
+    state.rateSources.delete(quote);
+    input.nextElementSibling.textContent = '';
+    byId('rate-status').textContent = '';
+    updateTax(filteredTrades());
+  }));
 }
+byId('auto-rates').onclick = async () => {
+  const button = byId('auto-rates'), status = byId('rate-status');
+  const targets = new Set([...state.rates.keys()].filter(q => !state.rates.get(q) || state.rateSources.has(q)));
+  if (!targets.size) {
+    status.textContent = state.rates.size ? 'Đang giữ giá nhập tay. Xóa giá trong ô cần cập nhật rồi thử lại.' : 'Nhập giao dịch trước khi lấy tỷ giá.';
+    return;
+  }
+  pendingRates = targets;
+  button.disabled = true;
+  status.textContent = 'Đang lấy tỷ giá từ CoinGecko…';
+  try {
+    // A fixed list keeps portfolio symbols out of the request.
+    const ids = Object.values(symbols).join(',');
+    const response = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=vnd&include_last_updated_at=true`, {
+      credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (pendingRates !== targets) return;
+    const now = Date.now(), missing = [];
+    for (const q of targets) {
+      const entry = data?.[symbols[q]];
+      const value = entry?.vnd, time = entry?.last_updated_at * 1000;
+      if (!Number.isFinite(value) || value <= 0 || !/^\d+(?:\.\d+)?$/.test(String(value)) ||
+          !Number.isSafeInteger(time) || time > now + 60000 || now - time > 3600000) {
+        missing.push(q);
+        continue;
+      }
+      const label = 'CoinGecko · ' + dateText(time) + ' (VN)';
+      state.rates.set(q, String(value));
+      state.rateSources.set(q, label);
+      const input = byId('rate-' + q);
+      input.value = value;
+      input.nextElementSibling.textContent = label;
+    }
+    updateTax(filteredTrades());
+    status.textContent = missing.length ? 'Chưa có giá mới cho ' + missing.join(', ') + '. Kiểm tra hoặc nhập tay.' :
+      targets.size ? 'Đã cập nhật ' + targets.size + ' tỷ giá.' : 'Đã giữ giá nhập tay.';
+  } catch {
+    if (pendingRates === targets) status.textContent = 'Không lấy được giá từ CoinGecko. Bạn có thể nhập tay hoặc thử lại.';
+  } finally {
+    if (pendingRates === targets) {
+      pendingRates = null;
+      button.disabled = false;
+    }
+  }
+};
 function toast(message) { const el = byId('toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3000); }
 function csvCell(v) { return `"${String(v).replace(/"/g, '""')}"`; }
 function parseCSV(text) {
@@ -159,7 +221,7 @@ byId('demo').onclick = () => setTrades([
 ], 'dữ liệu mẫu');
 byId('csv-file').onchange = async e => { try { const rows = parseCSV(await e.target.files[0].text()); if (!rows.length || rows.some(t => !validTrade(t))) throw new Error('Có dòng giao dịch không hợp lệ. Thời gian phải là epoch mili giây; side là buy hoặc sell.'); setTrades(rows, 'CSV'); toast(`Đã nhập ${rows.length} giao dịch.`); } catch (err) { toast(err.message); } finally { e.target.value = ''; } };
 byId('export').onclick = () => download('okx-spot.csv', ['id,time,pair,side,qty,price,tax_vnd', ...filteredTrades().map(t => [t.id, t.time, t.pair, t.side, t.qty, t.price, estimate(t) ?? ''].map(csvCell).join(','))].join('\r\n'));
-byId('clear').onclick = () => { state.trades = []; state.rates.clear(); state.source = ''; render(); toast('Đã xóa dữ liệu trong phiên.'); };
+byId('clear').onclick = () => { setTrades([], ''); toast('Đã xóa dữ liệu trong phiên.'); };
 if (!offline) byId('api-dialog').remove();
 else {
 let request;

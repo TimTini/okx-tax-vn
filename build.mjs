@@ -5,7 +5,7 @@ const hash = text => "'sha256-" + createHash('sha256').update(text).digest('base
 const css = read('style.css');
 const script = read('okx.js').replace('export async function loadSpot','async function loadSpot') + '\n' + read('app.js').replace(/^import .*okx\.js.*$/m,'');
 const page = read('index.html').replace(/<meta name="client-hash" content="[^"]*">/, '<meta name="client-hash" content="">');
-const html = page.replace("connect-src 'self'", "connect-src https://www.okx.com")
+const html = page.replace("connect-src 'self' https://api.coingecko.com", "connect-src 'self' https://www.okx.com https://api.coingecko.com")
   .replace("script-src 'self'", "script-src " + hash(script))
   .replace("style-src 'self'", "style-src " + hash(css))
   .replace('<link rel="stylesheet" href="./style.css">', () => '<style>'+css+'</style>')
