@@ -1,0 +1,6 @@
+/work/
+.env
+.env.*
+*.csv
+*.xlsx
+*.log
