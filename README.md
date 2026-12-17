@@ -1,6 +1,6 @@
 # OKX Tax VN
 
-[Trang tính trên GitHub Pages](https://timtini.github.io/okx-tax-vn/) · [Bản HTML dùng trên máy](https://timtini.github.io/okx-tax-vn/okx-local.html)
+[Trang tính trên GitHub Pages](https://timtini.github.io/okx-tax-vn/) · Chọn **Tải bản kết nối OKX** để nhận file HTML đã kiểm tra SHA-256.
 
 Ứng dụng độc lập cho cá nhân cư trú tại Việt Nam. Không liên kết với OKX. Chỉ ước tính kịch bản mọi lần đổi tài sản Spot từ 01/07/2026 theo giờ Việt Nam đều là chuyển nhượng chịu thuế. Kết quả không xác định nghĩa vụ kê khai.
 

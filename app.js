@@ -61,12 +61,22 @@ function estimate(t) {
 }
 function updateTax(trades) {
   let sum = '0', count = 0;
-  const missing = new Set();
+  const missing = new Set(), taxByAsset = new Map();
   for (const t of trades) {
     if (!eligible(t)) continue;
     const tax = estimate(t);
     if (tax === null) missing.add(pairParts(t.pair)[1]);
-    else { sum = addDecimal(sum, tax); count++; }
+    else {
+      const [base, quote] = pairParts(t.pair);
+      const asset = t.side === 'buy' ? quote : base;
+      taxByAsset.set(asset, addDecimal(taxByAsset.get(asset) || '0', tax));
+      sum = addDecimal(sum, tax);
+      count++;
+    }
+  }
+  for (const cell of document.querySelectorAll('[data-tax-asset]')) {
+    const tax = taxByAsset.get(cell.dataset.taxAsset);
+    cell.textContent = tax ? money.format(tax) + ' ₫' : '—';
   }
   byId('tax-total').textContent = count ? money.format(sum) + ' ₫' : '—';
   byId('coverage').textContent = missing.size ? 'Thiếu tỷ giá ' + [...missing].join(', ') + ' · Chưa tính đủ' :
@@ -96,10 +106,10 @@ function render() {
     transferred.set(assetOut, (transferred.get(assetOut) || 0) + number(amountOut));
   }
   byId('received-total').textContent = [...received].map(([a, v]) => `${fmt.format(v)} ${a}`).join(' · ') || '—';
-  updateTax(trades);
   byId('table-footer').textContent = `Hiển thị ${Math.min(trades.length,100)}/${trades.length} giao dịch · Xuất CSV để xem chi tiết thuế`;
-  byId('trade-rows').innerHTML = trades.length ? trades.slice(0, 100).map(t => `<tr><td>${dateText(t.time)}</td><td class="pair">${esc(t.pair)}</td><td class="side ${t.side}">${t.side === 'buy' ? 'Mua' : 'Bán'}</td><td class="num qty">${esc(t.qty)} ${esc(pairParts(t.pair)[0])}</td><td class="num price">${esc(t.price)} ${esc(pairParts(t.pair)[1])}</td><td class="num value">${esc(multiply(t.qty, t.price))} ${esc(pairParts(t.pair)[1])}</td></tr>`).join('') : '<tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Kết nối OKX, tải dữ liệu mẫu hoặc nhập CSV của bạn.</span></td></tr>';
-  byId('asset-list').innerHTML = [...new Set([...transferred.keys(), ...received.keys()])].map(a => `<div class="asset-row"><span class="asset-name">${esc(a)}</span><span class="asset-direction">− ${fmt.format(transferred.get(a) || 0)} · + ${fmt.format(received.get(a) || 0)}</span><span class="asset-amount">${esc(a)}</span></div>`).join('') || '<div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div>';
+  byId('trade-rows').innerHTML = trades.length ? trades.slice(0, 100).map(t => `<tr><td>${dateText(t.time)}</td><td class="pair">${esc(t.pair)}</td><td class="side ${t.side}">${t.side === 'buy' ? 'Mua' : 'Bán'}</td><td class="num qty">${esc(t.qty)} ${esc(pairParts(t.pair)[0])}</td><td class="num price">${esc(t.price)} ${esc(pairParts(t.pair)[1])}</td><td class="num value">${esc(multiply(t.qty, t.price))} ${esc(pairParts(t.pair)[1])}</td></tr>`).join('') : '<tr><td colspan="6" class="empty"><span class="empty-icon">⌁</span><strong>Chưa có dữ liệu giao dịch</strong><span>Nhập CSV hoặc chọn Xem dữ liệu mẫu để bắt đầu.</span></td></tr>';
+  byId('asset-list').innerHTML = [...new Set([...transferred.keys(), ...received.keys()])].map(a => `<div class="asset-row"><span class="asset-name">${esc(a)}</span><span class="asset-direction"><span class="sell">−${fmt.format(transferred.get(a) || 0)}</span> / <span class="buy">+${fmt.format(received.get(a) || 0)}</span></span><span class="asset-amount" data-tax-asset="${esc(a)}" title="Thuế ước tính"></span></div>`).join('') || '<div class="asset-empty">Các đồng coin sẽ hiển thị tại đây.</div>';
+  updateTax(trades);
   byId('rate-fields').innerHTML = [...new Set(state.trades.map(t => pairParts(t.pair)[1]))].map(q => `<div class="rate-row"><label for="rate-${esc(q)}">1 ${esc(q)} <small>→ VND</small></label><input id="rate-${esc(q)}" data-quote="${esc(q)}" inputmode="decimal" value="${esc(state.rates.get(q) || '')}" placeholder="Nhập tỷ giá"></div>`).join('') || '<div class="rate-empty">Nhập giao dịch để thêm tỷ giá.</div>';
   byId('rate-fields').querySelectorAll('input').forEach(input => input.addEventListener('input', () => { state.rates.set(input.dataset.quote, input.value.trim()); updateTax(trades); }));
 }
@@ -119,12 +129,24 @@ for (const id of ['open-api', 'open-api-hero']) {
   if (offline) button.onclick = () => byId('api-dialog').showModal();
   else {
     button.textContent = id === 'open-api' ? 'Tải bản HTML ↓' : 'Tải bản kết nối OKX ↓';
-    button.onclick = () => {
-      const link = document.createElement('a');
-      link.href = './okx-local.html';
-      link.download = 'okx-local.html';
-      link.click();
-      toast('Mở file vừa tải để kết nối OKX trên máy.');
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const res = await fetch('./okx-local.txt', { cache: 'no-store', redirect: 'error' });
+        if (!res.ok) throw new Error();
+        const bytes = await res.arrayBuffer();
+        const hash = await crypto.subtle.digest('SHA-256', bytes);
+        const hex = Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+        if (hex !== document.querySelector('meta[name=client-hash]')?.content) throw new Error();
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([bytes], {type:'text/html'}));
+        link.download = 'okx-local.html';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        toast('Mở file vừa tải để kết nối OKX trên máy.');
+      } catch {
+        toast('Tải hoặc kiểm tra SHA-256 thất bại. Hãy tải lại trang.');
+      } finally { button.disabled = false; }
     };
   }
 }
