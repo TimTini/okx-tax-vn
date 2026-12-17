@@ -201,11 +201,19 @@ byId('auto-rates').onclick = async () => {
 };
 function toast(message) { const el = byId('toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3000); }
 function csvCell(v) { return `"${String(v).replace(/"/g, '""')}"`; }
-function parseCSV(text) {
-  const rows = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/).map(line => { const out = []; let cell = '', quoted = false; for (let i = 0; i < line.length; i++) { const c = line[i]; if (c === '"' && quoted && line[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = !quoted; else if (c === ',' && !quoted) { out.push(cell); cell = ''; } else cell += c; } out.push(cell); return out; });
-  const head = rows.shift()?.map(v => v.trim().toLowerCase());
-  if (!head || ['id', 'time', 'pair', 'side', 'qty', 'price'].some(k => !head.includes(k))) throw new Error('CSV cần các cột id,time,pair,side,qty,price.');
-  return rows.filter(r => r.some(Boolean)).map(r => Object.fromEntries(head.map((k, i) => [k, r[i]]))).map(t => ({ ...t, time: Number(t.time) }));
+function parseCSV(text, columns) {
+  const rows = text.trim().split(/\r?\n/).filter(line => line.trim()).map(line =>
+    line.split(',').map(value => {
+      const field = value.trim();
+      if (!/^(?:"[^"]*"|[^"]*)$/.test(field)) throw new Error('CSV không hợp lệ. Kiểm tra dấu nháy.');
+      return field.replace(/^"|"$/g, '');
+    }));
+  const head = rows.shift()?.map(v => v.toLowerCase());
+  if (!head || (columns.includes('vnd') && head.some(k => !columns.includes(k) && k !== 'tax_vnd')) ||
+      !columns.every(k => head.includes(k)) || new Set(head).size !== head.length ||
+      rows.some(row => row.length !== head.length))
+    throw new Error('CSV không hợp lệ. Kiểm tra số cột và không dùng dấu phẩy trong số. Cần có ' + columns.join(',') + '.');
+  return rows.map(row => Object.fromEntries(columns.map(k => [k, row[head.indexOf(k)]])));
 }
 function download(name, content) { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' })); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 
@@ -269,13 +277,7 @@ byId('p2p-rows').onclick = e => {
 };
 byId('p2p-file').onchange = async e => {
   try {
-    const lines = (await e.target.files[0].text()).trim().split(/\r?\n/);
-    if (lines.shift().trim().toLowerCase() !== 'id,date,vnd') throw new Error('CSV P2P cần đúng các cột id,date,vnd.');
-    addP2P(lines.map(line => {
-      const [id, date, vnd, ...extra] = line.split(',').map(v => v.trim());
-      if (extra.length) throw new Error('CSV P2P không hợp lệ.');
-      return { id, date, vnd };
-    }));
+    addP2P(parseCSV(await e.target.files[0].text(), ['id', 'date', 'vnd']));
     toast('Đã nhập CSV P2P.');
   } catch (err) { toast(err.message); } finally { e.target.value = ''; }
 };
@@ -290,7 +292,7 @@ byId('demo').onclick = () => {
   { id: 'demo-3', time: Date.parse('2026-06-22T11:00:00+07:00'), pair: 'BTC-USDT', side: 'sell', qty: '0.004', price: '58000' },
   { id: 'demo-4', time: Date.parse('2026-07-17T17:20:00+07:00'), pair: 'ETH-BTC', side: 'sell', qty: '0.12', price: '0.052' },
 ], 'dữ liệu mẫu'); };
-byId('csv-file').onchange = async e => { try { const rows = parseCSV(await e.target.files[0].text()); if (!rows.length || rows.some(t => !validTrade(t))) throw new Error('Có dòng giao dịch không hợp lệ. Thời gian phải là epoch mili giây; side là buy hoặc sell.'); setTrades(rows, 'CSV'); toast(`Đã nhập ${rows.length} giao dịch.`); } catch (err) { toast(err.message); } finally { e.target.value = ''; } };
+byId('csv-file').onchange = async e => { try { const rows = parseCSV(await e.target.files[0].text(), ['id', 'time', 'pair', 'side', 'qty', 'price']).map(t => ({ ...t, time: /^\d{13}$/.test(t.time) ? Number(t.time) : NaN })); if (!rows.length || rows.some(t => !validTrade(t))) throw new Error('Có dòng giao dịch không hợp lệ. Thời gian phải là epoch mili giây; side là buy hoặc sell.'); setTrades(rows, 'CSV'); toast(`Đã nhập ${rows.length} giao dịch.`); } catch (err) { toast(err.message); } finally { e.target.value = ''; } };
 byId('export').onclick = () => download('okx-spot.csv', ['id,time,pair,side,qty,price,tax_vnd', ...filteredTrades().map(t => [t.id, t.time, t.pair, t.side, t.qty, t.price, estimate(t) ?? ''].map(csvCell).join(','))].join('\r\n'));
 byId('clear').onclick = () => { state.p2p = []; byId('p2p-form').reset(); setTrades([], ''); toast('Đã xóa dữ liệu trong phiên.'); };
 if (!offline) byId('api-dialog').remove();

@@ -35,8 +35,8 @@ export async function loadSpot({ key, secret, passphrase, days, signal }) {
     const page = payload.data;
     for (const fill of page) {
       if (typeof fill.billId !== "string" || !/^\d+$/.test(fill.billId) || !/^\d+$/.test(fill.ts) || !/^[A-Z0-9]+-[A-Z0-9]+$/.test(fill.instId) || !["buy", "sell"].includes(fill.side) || !/^\d+(?:\.\d+)?$/.test(fill.fillSz) || !/^\d+(?:\.\d+)?$/.test(fill.fillPx)) throw new Error("OKX trả về giao dịch không hợp lệ.");
-      const time = Number(fill.ts);
-      if (!Number.isSafeInteger(time)) throw new Error("OKX trả về thời gian không hợp lệ.");
+      const time = Number(fill.fillTime);
+      if (!/^\d{13}$/.test(fill.fillTime) || !Number.isSafeInteger(time)) throw new Error("OKX trả về thời gian không hợp lệ.");
       if (time >= begin && time <= end) rows.set(fill.billId, { id: fill.billId, time, pair: fill.instId, side: fill.side, qty: fill.fillSz, price: fill.fillPx });
     }
     if (page.length < PAGE_SIZE) break;

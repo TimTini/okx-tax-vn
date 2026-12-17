@@ -16,7 +16,7 @@
 
 ## CSV Spot
 
-Dùng dấu phẩy, số thập phân dùng dấu chấm, thời gian Unix mili giây, id duy nhất cho mỗi lần khớp. Đây là định dạng của ứng dụng, cần chuyển cột từ sao kê nếu khác.
+Dùng dấu phẩy, số thập phân dùng dấu chấm, thời gian khớp lệnh Unix mili giây (API dùng fillTime), id duy nhất cho mỗi lần khớp. Không dùng dấu phân cách hàng nghìn hay dấu phẩy trong ô. Đây là định dạng của ứng dụng, cần chuyển cột từ sao kê nếu khác.
 
 ~~~csv
 id,time,pair,side,qty,price
