@@ -97,6 +97,22 @@ th:first-child,td:first-child{padding-left:18px}
 .disclosure p{font-size:12px;line-height:1.65;color:#aaa;margin:6px 0}
 .disclosure a{font-size:12px;color:#eee;text-decoration:none;font-weight:650}
 .disclosure-sep{margin:0 8px;color:#aaa}
+.tax-guide{display:block;padding:22px 24px;color:#eee;scroll-margin-top:20px}
+.tax-guide h2{font-size:20px;margin:0 0 5px}
+.tax-guide h3{font-size:13px;margin:19px 0 7px}
+.tax-guide-intro,.tax-guide-note{font-size:13px;line-height:1.6;color:#aaa;margin:0}
+.tax-formula{margin:16px 0 12px;padding:16px;background:#080808;border:1px solid #333;border-radius:10px}
+.tax-formula span{display:block;color:#aaa;font-size:12px;margin-bottom:7px}
+.tax-formula strong{font-size:clamp(17px,2.5vw,23px);letter-spacing:-.02em}
+.tax-example{display:flex;gap:12px;padding:12px 14px;background:#181818;border-radius:9px;font-size:13px;line-height:1.6}
+.tax-example>b{flex:none;color:#aaa}
+.tax-example strong{color:#fff;white-space:nowrap}
+.tax-guide-list{margin:0;padding-left:20px;color:#bbb;font-size:13px;line-height:1.65}
+.tax-guide-list li+li{margin-top:7px}
+.tax-guide-list a{font-size:inherit;text-decoration:underline;text-underline-offset:2px}
+.tax-guide-list code{color:#eee;font-size:.95em}
+.tax-guide-note{margin-top:16px;padding-top:13px;border-top:1px solid #252525}
+.tax-card .tax-guide-link{display:inline-block;margin-left:8px;color:#eee;text-decoration:underline;text-underline-offset:3px;font-size:inherit}
 footer{padding:20px 0 28px;display:flex;justify-content:space-between;font-size:12px;color:#aaa}
 .footer-dot{padding:0 5px;color:#aaa}
 dialog{border:1px solid #252525;border-radius:16px;padding:27px;width:min(440px,calc(100vw - 30px));color:#eee;background:#121212;box-shadow:0 22px 80px #0002}
@@ -154,6 +170,9 @@ dialog::backdrop{background:#0008;backdrop-filter:blur(2px)}
 .assets,.rates{padding:17px}
 .disclosure{padding:13px;grid-template-columns:20px 1fr}
 .disclosure p{font-size:12px}
+.tax-guide{padding:16px}
+.tax-example{display:block}
+.tax-example>b{display:block;margin-bottom:4px}
 footer{gap:10px;line-height:1.5}
 footer span:last-child{text-align:right}
 }
